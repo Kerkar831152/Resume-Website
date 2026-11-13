@@ -1,115 +1,294 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { getProjects } from '../services/projectService'
 
-const Projects = () => {
-    const [projects, setProjects] = useState([]);
+function Projects() {
+  const [projects, setProjects] = useState([])
+  const [status, setStatus] = useState('loading')
+  const [filter, setFilter] = useState('All')
+  const [searchTerm, setSearchTerm] = useState('')
+  const [selectedProject, setSelectedProject] = useState(null)
+  const [error, setError] = useState('')
+  const modalCloseRef = useRef(null)
+  const modalTriggerRef = useRef(null)
+  const modalRef = useRef(null)
 
-    useEffect(() => {
-        const getProjects = async () => {
-            try {
-                const response = await fetch(
-                    "http://localhost:5000/api/projects"
-                );
+  useEffect(() => {
+    if (!selectedProject) return undefined
 
-                const data = await response.json();
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    modalCloseRef.current?.focus()
 
-                setProjects(data);
-            } catch (error) {
-                console.error("Failed to fetch projects:", error);
-            }
-        };
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') setSelectedProject(null)
+    }
+    document.addEventListener('keydown', closeOnEscape)
 
-        getProjects();
-    }, []);
+    return () => {
+      document.body.style.overflow = previousOverflow
+      document.removeEventListener('keydown', closeOnEscape)
+      modalTriggerRef.current?.focus()
+    }
+  }, [selectedProject])
 
-    return (
-        <section
-            id="projects"
-            className="bg-[#08031c] px-[7%] py-20"
-        >
-            <div className="mb-12 text-center">
-                <span className="text-sm font-semibold tracking-wider text-[#8b5cf6]">
-                    WHAT I BUILD
-                </span>
+  const loadProjects = useCallback(async () => {
+    setStatus('loading')
+    setError('')
+    try {
+      setProjects(await getProjects())
+      setStatus('ready')
+    } catch (loadError) {
+      const message = loadError instanceof Error ? loadError.message : ''
+      setError(
+        message === 'Failed to fetch'
+          ? 'The projects service could not be reached. Check the API connection and try again.'
+          : message || 'Projects could not be loaded right now.'
+      )
+      setStatus('error')
+    }
+  }, [])
 
-                <h2 className="mt-2 text-3xl font-bold text-white">
-                    PROJECTS
-                </h2>
+  useEffect(() => {
+    let cancelled = false
+    queueMicrotask(() => {
+      if (!cancelled) loadProjects()
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [loadProjects])
 
-                <p className="mt-2 text-sm text-[#b8b8c7]">
-                    Some of the projects I have built while learning and
-                    experimenting with different technologies.
-                </p>
-            </div>
+  const filters = useMemo(() => [
+    'All',
+    ...new Set(projects.map((project) => project.category || 'Other'))
+  ], [projects])
 
-            <div className="mx-auto grid max-w-6xl grid-cols-1 gap-6 md:grid-cols-2">
-                {projects.map((project) => (
-                    <div
-                        key={project._id}
-                        className="rounded-xl border border-[#8b5cf6]/15 bg-[#8b5cf6]/5 p-6 transition duration-300 hover:-translate-y-1 hover:border-[#8b5cf6]/45 hover:bg-[#8b5cf6]/10"
-                    >
-                        <img
-                            src={project.image}
-                            alt={project.title}
-                            className="mb-5 h-48 w-full rounded-lg bg-[#08031c] object-contain"
-                        />
+  const visibleProjects = useMemo(() => {
+    const query = searchTerm.trim().toLowerCase()
 
-                        <div className="mb-5 flex items-center justify-between">
-                            <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-[#8b5cf6]/10 text-[#a78bfa]">
-                                <i className="fa-solid fa-code"></i>
-                            </div>
+    return projects.filter((project) => {
+      const matchesFilter = filter === 'All' || (project.category || 'Other') === filter
+      if (!matchesFilter) return false
+      if (!query) return true
 
-                        </div>
+      const haystack = [
+        project.title,
+        project.description,
+        project.category,
+        ...(Array.isArray(project.technologies) ? project.technologies : [])
+      ]
+        .join(' ')
+        .toLowerCase()
 
-                        <h3 className="mb-3 text-xl font-semibold text-white">
-                            {project.title}
-                        </h3>
+      return haystack.includes(query)
+    })
+  }, [filter, projects, searchTerm])
 
-                        <p className="mb-5 text-sm leading-7 text-[#a9a6b8]">
-                            {project.description}
-                        </p>
+  const featuredProject = visibleProjects.find((project) => project.featured) || visibleProjects[0]
+  const cards = featuredProject
+    ? [featuredProject, ...visibleProjects.filter((project) => project !== featuredProject)]
+    : []
 
-                        <div className="mb-6 flex flex-wrap gap-2">
-                            {project.technologies.map((technology, index) => (
-                                <span
-                                    key={index}
-                                    className="rounded-md border border-[#8b5cf6]/15 bg-[#8b5cf6]/5 px-3 py-2 text-xs text-[#bdb9ca]"
-                                >
-                                    {technology}
-                                </span>
-                            ))}
-                        </div>
+  return (
+    <section id="projects" className="section">
+      <div className="section-inner">
+        <div className="section-heading-row">
+          <div>
+            <div className="eyebrow">Selected work</div>
+            <h2 className="section-title">
+              Projects &amp; practical
+              <br />
+              <em>work.</em>
+            </h2>
+          </div>
+          <p className="section-side-note">
+            Project details are loaded from the portfolio API and shown as they are published.
+          </p>
+        </div>
 
-                        <div className="flex gap-3">
-                            {project.githubUrl && (
-                                <a
-                                    href={project.githubUrl}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    className="flex items-center gap-2 rounded-lg border border-[#8b5cf6]/20 px-4 py-2 text-sm text-[#c7c4d5] transition hover:border-[#8b5cf6]/50 hover:text-white"
-                                >
-                                    <i className="fa-brands fa-github"></i>
-                                    GitHub
-                                </a>
-                            )}
+        <div className="project-toolbar">
+          <div className="filter-row" role="group" aria-label="Filter projects">
+            {filters.map((item) => (
+              <button
+                key={item}
+                type="button"
+                className={filter === item ? 'filter-chip active' : 'filter-chip'}
+                onClick={() => setFilter(item)}
+              >
+                {item}
+              </button>
+            ))}
+          </div>
 
-                            {project.liveUrl && (
-                                <a
-                                    href={project.liveUrl}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    className="flex items-center gap-2 rounded-lg bg-[#8b5cf6] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#7c3aed]"
-                                >
-                                    <i className="fa-solid fa-arrow-up-right-from-square"></i>
-                                    Live Demo
-                                </a>
-                            )}
-                        </div>
+          <label className="search-field" aria-label="Search projects">
+            <input
+              type="search"
+              value={searchTerm}
+              onChange={(event) => setSearchTerm(event.target.value)}
+              placeholder="Search projects…"
+            />
+          </label>
+        </div>
+
+        {status === 'loading' && (
+          <div className="project-state">Loading projects<span className="loading-pulse">···</span></div>
+        )}
+
+        {status === 'error' && (
+          <div className="project-state">
+            {error}
+            <button type="button" className="text-button" onClick={loadProjects}>
+              Try again
+            </button>
+          </div>
+        )}
+
+        {status === 'ready' && cards.length === 0 && (
+          <div className="project-state">No projects in this category yet. Check back soon.</div>
+        )}
+
+        {status === 'ready' && cards.length > 0 && (
+          <div className="project-grid">
+            {cards.map((project, index) => (
+              <article
+                className={`project-card ${project.featured ? 'featured-project' : ''}`}
+                key={project._id || project.id || project.title}
+                onClick={(event) => {
+                  modalTriggerRef.current = event.currentTarget
+                  setSelectedProject(project)
+                }}
+                tabIndex={-1}
+                style={{ '--card-index': index }}
+              >
+                <div className="project-visual">
+                  {project.image ? (
+                    <img src={project.image} alt={`${project.title} preview`} loading="lazy" />
+                  ) : (
+                    <div className="project-placeholder">
+                      <span>0{index + 1}</span>
+                      <div className="placeholder-lines" />
+                      <small>PROJECT / {project.category || 'PREVIEW'}</small>
                     </div>
-                ))}
+                  )}
+                  <span className="project-number">{project.featured ? 'FEATURED' : `0${index + 1}`}</span>
+                </div>
+
+                <div className="project-body">
+                  <div className="project-meta">
+                    {project.category || 'Other'}
+                    <span>↗</span>
+                  </div>
+                  <h3>{project.title}</h3>
+                  <p>{project.description}</p>
+
+                  <div className="tech-list">
+                    {(Array.isArray(project.technologies) ? project.technologies : []).map((technology) => (
+                      <span key={`${project.title}-${technology}`}>{technology}</span>
+                    ))}
+                  </div>
+
+                  <div className="project-links">
+                    <button className="project-detail-trigger" type="button" onClick={(event) => {
+                      event.stopPropagation()
+                      modalTriggerRef.current = event.currentTarget
+                      setSelectedProject(project)
+                    }}>
+                      View details <span aria-hidden="true">↗</span>
+                    </button>
+                    {(project.githubUrl || project.github) && (
+                      <a href={project.githubUrl || project.github} target="_blank" rel="noreferrer" onClick={(event) => event.stopPropagation()}>
+                        GitHub ↗
+                      </a>
+                    )}
+                    {(project.liveUrl || project.liveDemo) && (
+                      <a href={project.liveUrl || project.liveDemo} target="_blank" rel="noreferrer" onClick={(event) => event.stopPropagation()}>
+                        Live preview ↗
+                      </a>
+                    )}
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {selectedProject && (
+        <div className="project-modal-backdrop" onClick={() => setSelectedProject(null)}>
+          <div
+            className="project-modal"
+            ref={modalRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="project-modal-title"
+            onClick={(event) => event.stopPropagation()}
+            onKeyDown={(event) => {
+              if (event.key !== 'Tab') return
+
+              const focusableElements = modalRef.current?.querySelectorAll(
+                'button:not(:disabled), a[href], input:not(:disabled), [tabindex]:not([tabindex="-1"])'
+              )
+              if (!focusableElements?.length) return
+
+              const firstElement = focusableElements[0]
+              const lastElement = focusableElements[focusableElements.length - 1]
+
+              if (event.shiftKey && document.activeElement === firstElement) {
+                event.preventDefault()
+                lastElement.focus()
+              } else if (!event.shiftKey && document.activeElement === lastElement) {
+                event.preventDefault()
+                firstElement.focus()
+              }
+            }}
+          >
+            <button className="modal-close" ref={modalCloseRef} type="button" onClick={() => setSelectedProject(null)} aria-label="Close project details">
+              ×
+            </button>
+
+            <div className="modal-media">
+              {selectedProject.image ? (
+                <img src={selectedProject.image} alt={`${selectedProject.title} preview`} />
+              ) : (
+                <div className="project-placeholder compact">
+                  <span>◆</span>
+                  <div className="placeholder-lines" />
+                </div>
+              )}
             </div>
-        </section>
-    );
-};
 
-export default Projects;
+            <div className="modal-body">
+              <span className="project-meta">
+                {selectedProject.category || 'Other'}
+                {selectedProject.featured && <span className="featured-pill">Featured</span>}
+              </span>
+              <h3 id="project-modal-title">{selectedProject.title}</h3>
+              <p>{selectedProject.description}</p>
 
+              <div className="tech-list">
+                {(Array.isArray(selectedProject.technologies) ? selectedProject.technologies : []).map((technology) => (
+                  <span key={`${selectedProject.title}-detail-${technology}`}>{technology}</span>
+                ))}
+              </div>
+
+              <div className="project-links modal-links">
+                {(selectedProject.githubUrl || selectedProject.github) && (
+                  <a href={selectedProject.githubUrl || selectedProject.github} target="_blank" rel="noreferrer">
+                    GitHub ↗
+                  </a>
+                )}
+                {(selectedProject.liveUrl || selectedProject.liveDemo) && (
+                  <a href={selectedProject.liveUrl || selectedProject.liveDemo} target="_blank" rel="noreferrer">
+                    Live preview ↗
+                  </a>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
+  )
+}
+
+export default Projects

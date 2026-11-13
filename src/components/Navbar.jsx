@@ -1,78 +1,91 @@
-function Navbar() {
-    return (
-        <nav className="w-full border-b border-white/10 bg-[#08031c] px-[5%] lg:px-[7%]">
-            <div className="flex min-h-[72px] items-center justify-between gap-6">
+import { useEffect, useRef, useState } from 'react'
+import ThemeToggle from './ThemeToggle'
 
-                <a
-                    href="#"
-                    className="whitespace-nowrap text-xl font-bold sm:text-2xl"
-                >
-                    <span className="text-[#8b5cf6]">Vithal</span>
-                    <span className="text-white"> Kerkar</span>
-                </a>
+const links = [
+  { id: 'home', label: 'Home' },
+  { id: 'about', label: 'About' },
+  { id: 'skills', label: 'Skills' },
+  { id: 'projects', label: 'Projects' },
+  { id: 'education', label: 'Education' },
+  { id: 'achievements', label: 'Achievements' },
+  { id: 'contact', label: 'Contact' }
+]
 
-                <div className="hidden items-center gap-5 md:flex lg:gap-7">
-                    <a
-                        href="#home"
-                        className="text-sm text-[#c7c4d5] transition duration-300 hover:text-[#8b5cf6]"
-                    >
-                        Home
-                    </a>
+function Navbar({ activeSection }) {
+  const [open, setOpen] = useState(false)
+  const navRef = useRef(null)
+  const menuButtonRef = useRef(null)
 
-                    <a
-                        href="#about"
-                        className="text-sm text-[#c7c4d5] transition duration-300 hover:text-[#8b5cf6]"
-                    >
-                        About
-                    </a>
+  useEffect(() => {
+    if (!open) return undefined
 
-                    <a
-                        href="#skills"
-                        className="text-sm text-[#c7c4d5] transition duration-300 hover:text-[#8b5cf6]"
-                    >
-                        Skills
-                    </a>
+    const handlePointerDown = (event) => {
+      const target = event.target
+      if (!navRef.current?.contains(target) && !menuButtonRef.current?.contains(target)) setOpen(false)
+    }
 
-                    <a
-                        href="#projects"
-                        className="text-sm text-[#c7c4d5] transition duration-300 hover:text-[#8b5cf6]"
-                    >
-                        Projects
-                    </a>
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        setOpen(false)
+        menuButtonRef.current?.focus()
+      }
+    }
 
-                    <a
-                        href="#education"
-                        className="text-sm text-[#c7c4d5] transition duration-300 hover:text-[#8b5cf6]"
-                    >
-                        Education
-                    </a>
+    document.addEventListener('pointerdown', handlePointerDown)
+    document.addEventListener('keydown', handleKeyDown)
 
-                    <a
-                        href="#achievements"
-                        className="text-sm text-[#c7c4d5] transition duration-300 hover:text-[#8b5cf6]"
-                    >
-                        Achievements
-                    </a>
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown)
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [open])
 
-                    <a
-                        href="#contact"
-                        className="text-sm text-[#c7c4d5] transition duration-300 hover:text-[#8b5cf6]"
-                    >
-                        Contact
-                    </a>
-                </div>
+  return (
+    <header className="navbar">
+      <div className="nav-inner">
+        <a className="brand" href="#home" onClick={() => setOpen(false)}>
+          <span className="brand-mark">VK</span>
+          <span className="brand-copy">
+            Vithal Kerkar
+            <small>Developer portfolio</small>
+          </span>
+        </a>
 
-                <button
-                    type="button"
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-xl text-white transition duration-300 hover:bg-[#8b5cf6]/15 hover:text-[#a78bfa]"
-                    aria-label="Open navigation menu"
-                >
-                    ☰
-                </button>
+        <div className="nav-actions">
+          <ThemeToggle />
+          <button
+            className="menu-toggle"
+            ref={menuButtonRef}
+            onClick={() => setOpen((currentState) => !currentState)}
+            aria-expanded={open}
+            aria-controls="primary-navigation"
+            aria-label={open ? 'Close navigation menu' : 'Open navigation menu'}
+          >
+            <span className="menu-icon" aria-hidden="true">{open ? '×' : '☰'}</span>
+            <span>{open ? 'Close' : 'Menu'}</span>
+          </button>
+        </div>
 
-            </div>
+        <nav
+          id="primary-navigation"
+          ref={navRef}
+          className={open ? 'nav-links nav-open' : 'nav-links'}
+          aria-label="Main navigation"
+        >
+          {links.map(({ id, label }) => (
+            <a
+              key={id}
+              href={`#${id}`}
+              className={activeSection === id ? 'nav-link active' : 'nav-link'}
+              onClick={() => setOpen(false)}
+            >
+              {label}
+            </a>
+          ))}
         </nav>
-    );
+      </div>
+    </header>
+  )
 }
 
-export default Navbar;
+export default Navbar

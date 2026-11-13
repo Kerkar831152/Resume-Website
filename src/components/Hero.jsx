@@ -1,106 +1,77 @@
+const socials = [
+  { label: 'GitHub', href: 'https://github.com/Kerkar831152' },
+  { label: 'Contact', href: '#contact' }
+]
+
 function Hero() {
-    return (
-        <section
-            id="home"
-            className="min-h-[calc(100vh-72px)] px-[7%] py-20"
-        >
-            <div className="mx-auto grid min-h-[70vh] max-w-7xl items-center gap-12 lg:grid-cols-2">
+  const resumeAvailable = false
 
-                <div className="max-w-2xl">
+  return (
+    <section id="home" className="hero">
+      <div className="hero-grid" />
+      <div className="hero-glow hero-glow-one" />
+      <div className="hero-glow hero-glow-two" />
 
-                    <p className="mb-3 text-lg font-medium text-[#8b5cf6]">
-                        Hi, I'm
-                    </p>
+      <div className="hero-inner">
+        <div className="hero-copy">
+          <div className="availability">
+            <span className="status-dot" />
+            Second-year CSE student · Goa Engineering College
+          </div>
 
-                    <h1 className="text-5xl font-bold leading-tight sm:text-6xl lg:text-7xl">
-                        Vithal{" "}
-                        <span className="text-[#8b5cf6]">
-                            Kerkar
-                        </span>
-                    </h1>
+          <p className="hero-kicker">Hello, I’m</p>
+          <h1>
+            Vithal <span>Kerkar.</span>
+          </h1>
 
-                    <h2 className="mt-5 text-xl font-semibold text-white sm:text-2xl">
-                        Computer Science Engineering Student
-                    </h2>
+          <p className="hero-summary">
+            I’m interested in full-stack development, useful backend systems, and practical software solutions.
+          </p>
 
-                    <p className="mt-5 max-w-xl text-base leading-7 text-[#b8b8c7] sm:text-lg">
-                        I build web applications, explore backend technologies
-                        and enjoy turning ideas into practical real-world
-                        solutions.
-                    </p>
+          <div className="hero-actions">
+            <a className="button button-primary" href="#projects">
+              View Projects <span>↗</span>
+            </a>
+            <a className="button button-quiet" href="#contact">
+              Contact Me <span>↗</span>
+            </a>
+            {resumeAvailable && (
+              <a className="button button-ghost" href="/resume.pdf" target="_blank" rel="noreferrer">
+                Download Resume <span>↓</span>
+              </a>
+            )}
+          </div>
 
-                    <div className="mt-8 flex flex-wrap gap-4">
+          <div className="hero-social" aria-label="Social links">
+            <span>Find me</span>
+            {socials.map((social) => (
+              <a key={social.label} href={social.href} target={social.href.startsWith('http') ? '_blank' : undefined} rel={social.href.startsWith('http') ? 'noreferrer' : undefined}>
+                {social.label}
+              </a>
+            ))}
+            <span className="hero-location">Goa, India</span>
+          </div>
+        </div>
 
-                        <button
-                            type="button"
-                            className="flex items-center gap-2 rounded-lg bg-[#8b5cf6] px-6 py-3 font-semibold text-white transition duration-300 hover:bg-[#7c3aed] hover:shadow-lg hover:shadow-[#8b5cf6]/20"
-                        >
-                            View Projects
-                            <i className="fa-solid fa-arrow-right"></i>
-                        </button>
+        <div className="hero-art" aria-label="Reserved profile photo area">
+          <div className="art-orbit orbit-one" />
+          <div className="art-orbit orbit-two" />
+          {/* Replace this frame with the owner's photo asset when it is ready. */}
+          <div className="portrait-frame portrait-frame-empty" role="img" aria-label="Reserved for Vithal's profile photo" />
+          <div className="art-caption">
+            <span className="caption-dot" />
+            Curious by nature
+            <br />
+            Building with purpose
+          </div>
+        </div>
+      </div>
 
-                        <button
-                            type="button"
-                            className="flex items-center gap-2 rounded-lg border border-[#8b5cf6] px-6 py-3 font-semibold text-[#a78bfa] transition duration-300 hover:bg-[#8b5cf6] hover:text-white"
-                        >
-                            View Resume
-                            <i className="fa-solid fa-file-lines"></i>
-                        </button>
-
-                    </div>
-
-                    <div className="mt-8 flex items-center gap-4">
-
-                        <a
-                            href="#"
-                            aria-label="GitHub"
-                            className="flex h-11 w-11 items-center justify-center rounded-full border border-white/10 text-lg text-white transition duration-300 hover:border-[#8b5cf6] hover:bg-[#8b5cf6]/10 hover:text-[#a78bfa]"
-                        >
-                            <i className="fa-brands fa-github"></i>
-                        </a>
-
-                        <a
-                            href="#"
-                            aria-label="LinkedIn"
-                            className="flex h-11 w-11 items-center justify-center rounded-full border border-white/10 text-lg text-white transition duration-300 hover:border-[#8b5cf6] hover:bg-[#8b5cf6]/10 hover:text-[#a78bfa]"
-                        >
-                            <i className="fa-brands fa-linkedin-in"></i>
-                        </a>
-
-                        <a
-                            href="#"
-                            aria-label="Instagram"
-                            className="flex h-11 w-11 items-center justify-center rounded-full border border-white/10 text-lg text-white transition duration-300 hover:border-[#8b5cf6] hover:bg-[#8b5cf6]/10 hover:text-[#a78bfa]"
-                        >
-                            <i className="fa-brands fa-instagram"></i>
-                        </a>
-
-                        <a
-                            href="#"
-                            aria-label="Email"
-                            className="flex h-11 w-11 items-center justify-center rounded-full border border-white/10 text-lg text-white transition duration-300 hover:border-[#8b5cf6] hover:bg-[#8b5cf6]/10 hover:text-[#a78bfa]"
-                        >
-                            <i className="fa-solid fa-envelope"></i>
-                        </a>
-
-                    </div>
-
-                </div>
-
-                <div className="flex justify-center lg:justify-end">
-
-                    <div className="relative flex h-72 w-72 items-center justify-center rounded-full border border-[#8b5cf6]/30 bg-[#8b5cf6]/5 shadow-2xl shadow-[#8b5cf6]/10 sm:h-80 sm:w-80 lg:h-96 lg:w-96">
-
-                        <div className="h-56 w-56 rounded-full border border-[#8b5cf6]/20 bg-[#8b5cf6]/5 sm:h-64 sm:w-64 lg:h-72 lg:w-72 ">
-                        </div>
-
-                    </div>
-
-                </div>
-
-            </div>
-        </section>
-    );
+      <a className="scroll-cue" href="#about">
+        <span /> Scroll to explore
+      </a>
+    </section>
+  )
 }
 
-export default Hero;
+export default Hero

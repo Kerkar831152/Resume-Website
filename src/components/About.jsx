@@ -1,125 +1,60 @@
+const focusAreas = ['Full-stack development', 'FastAPI', 'AI/ML integration', 'Automation', 'Repository security']
+
 function About() {
-    return (
-        <section
-            id="about"
-            className="bg-[#0b0822] px-[7%] py-20"
-        >
-            <div className="mb-12 text-center">
-                <span className="text-sm font-semibold tracking-wider text-[#8b5cf6]">
-                    WHO I AM
-                </span>
+  return (
+    <section id="about" className="section section-alt">
+      <div className="section-inner">
+        <div className="about-heading">
+          <div className="eyebrow">A little about me</div>
+          <h2 className="section-title">
+            I like figuring out
+            <br />
+            <em>how things work.</em>
+          </h2>
+        </div>
 
-                <h2 className="mt-2 text-3xl font-bold text-white">
-                    ABOUT ME
-                </h2>
+        <div className="about-content">
+          <p className="about-intro">
+            I’m a second-year Computer Science and Engineering student at Goa Engineering College. I learn by
+            building useful software and understanding the systems behind it.
+          </p>
 
-                <p className="mt-2 text-sm text-[#b8b8c7]">
-                    Get to know me and what I'm working towards.
-                </p>
-            </div>
+          <div className="about-panels">
+            <article className="about-panel">
+              <span className="about-panel-index">01 / BUILD</span>
+              <h3>From interface to API</h3>
+              <p>
+                I enjoy full-stack work, especially connecting a clear user experience with reliable backend
+                logic. My project work includes RepLock, AshenAudit, and AcadFlow.
+              </p>
+            </article>
+            <article className="about-panel">
+              <span className="about-panel-index">02 / EXPLORE</span>
+              <h3>Practical, security-aware tools</h3>
+              <p>
+                I’m interested in AI/ML integration, automation, developer tooling, and making software
+                workflows more dependable.
+              </p>
+            </article>
+            <article className="about-panel">
+              <span className="about-panel-index">03 / GROW</span>
+              <h3>Systems beyond the code</h3>
+              <p>
+                I’m exploring DevOps and MLOps to learn how applications and machine-learning systems are
+                deployed, monitored, and maintained.
+              </p>
+            </article>
+          </div>
 
-            <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-11 lg:grid-cols-2 lg:gap-16">
-
-                <div className="text-center lg:text-left">
-                    <h3 className="mb-5 text-2xl font-bold leading-tight md:text-3xl">
-                        Building my skills one project at a time.
-                    </h3>
-
-                    <p className="mb-4 text-[15px] leading-7 text-[#a9a6b8]">
-                        I am a Computer Science Engineering student at
-                        Goa Engineering College, currently exploring
-                        software development and modern technologies.
-                    </p>
-
-                    <p className="mb-4 text-[15px] leading-7 text-[#a9a6b8]">
-                        I enjoy building projects that help me understand
-                        how different technologies work together, while
-                        continuously improving my programming and
-                        problem-solving skills.
-                    </p>
-
-                    <div className="mt-7 flex flex-wrap justify-center gap-3 lg:justify-start">
-
-                        <div className="flex items-center gap-2 rounded-lg border border-[#8b5cf6]/15 bg-[#8b5cf6]/5 px-3 py-2 text-xs text-[#bdb9ca]">
-                            <i className="fa-solid fa-graduation-cap text-[#8b5cf6]"></i>
-                            <span>2nd Year CSE</span>
-                        </div>
-
-                        <div className="flex items-center gap-2 rounded-lg border border-[#8b5cf6]/15 bg-[#8b5cf6]/5 px-3 py-2 text-xs text-[#bdb9ca]">
-                            <i className="fa-solid fa-code text-[#8b5cf6]"></i>
-                            <span>Web Development</span>
-                        </div>
-
-                        <div className="flex items-center gap-2 rounded-lg border border-[#8b5cf6]/15 bg-[#8b5cf6]/5 px-3 py-2 text-xs text-[#bdb9ca]">
-                            <i className="fa-solid fa-database text-[#8b5cf6]"></i>
-                            <span>Backend & Databases</span>
-                        </div>
-
-                    </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-4 max-[450px]:grid-cols-1">
-
-                    <div className="flex min-h-36 flex-col items-center justify-center rounded-xl border border-[#8b5cf6]/15 bg-[#8b5cf6]/[0.035] p-5 text-center transition duration-300 hover:-translate-y-1 hover:border-[#8b5cf6]/50 hover:bg-[#8b5cf6]/[0.07]">
-
-                        <i className="fa-solid fa-diagram-project mb-3 text-lg text-[#8b5cf6]"></i>
-
-                        <h3 className="mb-1 text-3xl font-bold text-[#c4b5fd]">
-                            5+
-                        </h3>
-
-                        <p className="text-xs text-[#858193]">
-                            Projects
-                        </p>
-
-                    </div>
-
-                    <div className="flex min-h-36 flex-col items-center justify-center rounded-xl border border-[#8b5cf6]/15 bg-[#8b5cf6]/[0.035] p-5 text-center transition duration-300 hover:-translate-y-1 hover:border-[#8b5cf6]/50 hover:bg-[#8b5cf6]/[0.07]">
-
-                        <i className="fa-solid fa-certificate mb-3 text-lg text-[#8b5cf6]"></i>
-
-                        <h3 className="mb-1 text-3xl font-bold text-[#c4b5fd]">
-                            3+
-                        </h3>
-
-                        <p className="text-xs text-[#858193]">
-                            Certificates
-                        </p>
-
-                    </div>
-
-                    <div className="flex min-h-36 flex-col items-center justify-center rounded-xl border border-[#8b5cf6]/15 bg-[#8b5cf6]/[0.035] p-5 text-center transition duration-300 hover:-translate-y-1 hover:border-[#8b5cf6]/50 hover:bg-[#8b5cf6]/[0.07]">
-
-                        <i className="fa-solid fa-laptop-code mb-3 text-lg text-[#8b5cf6]"></i>
-
-                        <h3 className="mb-1 text-3xl font-bold text-[#c4b5fd]">
-                            4+
-                        </h3>
-
-                        <p className="text-xs text-[#858193]">
-                            Languages
-                        </p>
-
-                    </div>
-
-                    <div className="flex min-h-36 flex-col items-center justify-center rounded-xl border border-[#8b5cf6]/15 bg-[#8b5cf6]/[0.035] p-5 text-center transition duration-300 hover:-translate-y-1 hover:border-[#8b5cf6]/50 hover:bg-[#8b5cf6]/[0.07]">
-
-                        <i className="fa-brands fa-github mb-3 text-lg text-[#8b5cf6]"></i>
-
-                        <h3 className="mb-1 text-3xl font-bold text-[#c4b5fd]">
-                            5+
-                        </h3>
-
-                        <p className="text-xs text-[#858193]">
-                            Contributions
-                        </p>
-
-                    </div>
-
-                </div>
-            </div>
-        </section>
-    );
+          <div className="about-tags" aria-label="Areas of interest">
+            {focusAreas.map((tag) => (
+              <span key={tag}>{tag}</span>
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
+  )
 }
 
-export default About;
+export default About

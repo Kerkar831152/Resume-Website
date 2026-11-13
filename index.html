@@ -2,10 +2,21 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <meta name="theme-color" content="#070b17" />
+    <script>
+      const savedTheme = localStorage.getItem('portfolio-theme')
+      const theme = savedTheme === 'light' || savedTheme === 'dark'
+        ? savedTheme
+        : (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+      const hour = new Date().getHours()
+      document.documentElement.dataset.theme = theme
+      document.documentElement.dataset.appearance = hour >= 6 && hour < 18 ? 'day' : 'night'
+      document.querySelector('meta[name="theme-color"]').content = theme === 'light' ? '#f5f4f8' : '#070b17'
+    </script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>resume-website</title>
+    <meta name="description" content="Vithal Kerkar — Computer Science Engineering student at Goa Engineering College, exploring thoughtful interfaces and reliable software." />
+    <title>Vithal Kerkar · Developer Portfolio</title>
   </head>
   <body>
     <div id="root"></div>

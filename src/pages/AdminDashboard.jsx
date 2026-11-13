@@ -1,605 +1,701 @@
-import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
-
-function AdminDashboard() {
-    const navigate = useNavigate();
-
-    const [projects, setProjects] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const [showForm, setShowForm] = useState(false);
-    const [editingProject, setEditingProject] = useState(null);
-
-    const [formData, setFormData] = useState({
-        title: "",
-        description: "",
-        technologies: "",
-        github: "",
-        liveDemo: "",
-        image: "",
-    });
-
-    // NEW: image upload state
-    const [selectedImage, setSelectedImage] = useState(null);
-    const [imagePreview, setImagePreview] = useState("");
-    const [uploadingImage, setUploadingImage] = useState(false);
-
-    const token = localStorage.getItem("token");
-
-    const handleLogout = () => {
-        localStorage.removeItem("token");
-        navigate("/admin/login");
-    };
-
-    useEffect(() => {
-        const getProjects = async () => {
-            try {
-                const response = await fetch(
-                    "http://localhost:5000/api/projects"
-                );
-
-                const data = await response.json();
-                setProjects(data);
-            } catch (error) {
-                console.error("Failed to fetch projects:", error);
-            } finally {
-                setLoading(false);
-            }
-        };
-
-        getProjects();
-    }, []);
-
-    const handleChange = (e) => {
-        const { name, value } = e.target;
-
-        setFormData((previous) => ({
-            ...previous,
-            [name]: value,
-        }));
-    };
-
-    // NEW: handle selected image
-    const handleImageSelect = (file) => {
-        if (!file) return;
-
-        if (!file.type.startsWith("image/")) {
-            alert("Please select an image file.");
-            return;
-        }
-
-        if (file.size > 5 * 1024 * 1024) {
-            alert("Image must be smaller than 5MB.");
-            return;
-        }
-
-        setSelectedImage(file);
-
-        const previewUrl = URL.createObjectURL(file);
-        setImagePreview(previewUrl);
-    };
-
-    // NEW: file picker
-    const handleFileInput = (e) => {
-        const file = e.target.files[0];
-        handleImageSelect(file);
-    };
-
-    // NEW: drag and drop
-    const handleDrop = (e) => {
-        e.preventDefault();
-
-        const file = e.dataTransfer.files[0];
-        handleImageSelect(file);
-    };
-
-    const handleDragOver = (e) => {
-        e.preventDefault();
-    };
-
-    // NEW: upload image
-    const uploadImage = async () => {
-        // If editing and no new image was selected,
-        // keep the existing image.
-        if (!selectedImage) {
-            return formData.image;
-        }
-
-        setUploadingImage(true);
-
-        try {
-            const imageData = new FormData();
-
-            imageData.append("image", selectedImage);
-
-            const response = await fetch(
-                "http://localhost:5000/api/upload",
-                {
-                    method: "POST",
-                    headers: {
-                        Authorization: `Bearer ${token}`,
-                    },
-                    body: imageData,
-                }
-            );
-
-            const data = await response.json();
-
-            if (!response.ok) {
-                throw new Error(
-                    data.message || "Image upload failed"
-                );
-            }
-
-            return data.imageUrl;
-        } catch (error) {
-            console.error("Image upload failed:", error);
-            alert("Image upload failed.");
-            return null;
-        } finally {
-            setUploadingImage(false);
-        }
-    };
-
-    const handleAddProject = async (e) => {
-        e.preventDefault();
-
-        const imageUrl = await uploadImage();
-
-        if (selectedImage && !imageUrl) {
-            return;
-        }
-
-        try {
-            const response = await fetch(
-                "http://localhost:5000/api/projects",
-                {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json",
-                        Authorization: `Bearer ${token}`,
-                    },
-                    body: JSON.stringify({
-                        ...formData,
-                        image: imageUrl,
-                        technologies: formData.technologies
-                            .split(",")
-                            .map((technology) => technology.trim())
-                            .filter(Boolean),
-                    }),
-                }
-            );
-
-            const data = await response.json();
-
-            if (!response.ok) {
-                throw new Error(
-                    data.message || "Failed to add project"
-                );
-            }
-
-            setProjects((previous) => [...previous, data]);
-
-            resetForm();
-        } catch (error) {
-            console.error("Failed to add project:", error);
-            alert(error.message);
-        }
-    };
-
-    const handleEditClick = (project) => {
-        setEditingProject(project);
-
-        setFormData({
-            title: project.title || "",
-            description: project.description || "",
-            technologies: Array.isArray(project.technologies)
-                ? project.technologies.join(", ")
-                : "",
-            github: project.github || "",
-            liveDemo: project.liveDemo || "",
-            image: project.image || "",
-        });
-
-        // NEW: show existing image when editing
-        setSelectedImage(null);
-        setImagePreview(project.image || "");
-
-        setShowForm(true);
-    };
-
-    const handleUpdateProject = async (e) => {
-        e.preventDefault();
-
-        const imageUrl = await uploadImage();
-
-        if (selectedImage && !imageUrl) {
-            return;
-        }
-
-        try {
-            const response = await fetch(
-                `http://localhost:5000/api/projects/${editingProject._id}`,
-                {
-                    method: "PUT",
-                    headers: {
-                        "Content-Type": "application/json",
-                        Authorization: `Bearer ${token}`,
-                    },
-                    body: JSON.stringify({
-                        ...formData,
-                        image: imageUrl,
-                        technologies: formData.technologies
-                            .split(",")
-                            .map((technology) => technology.trim())
-                            .filter(Boolean),
-                    }),
-                }
-            );
-
-            const data = await response.json();
-
-            if (!response.ok) {
-                throw new Error(
-                    data.message || "Failed to update project"
-                );
-            }
-
-            setProjects((previous) =>
-                previous.map((project) =>
-                    project._id === editingProject._id
-                        ? data
-                        : project
-                )
-            );
-
-            resetForm();
-        } catch (error) {
-            console.error("Failed to update project:", error);
-            alert(error.message);
-        }
-    };
-
-    const handleDeleteProject = async (projectId) => {
-        const confirmed = window.confirm(
-            "Are you sure you want to delete this project?"
-        );
-
-        if (!confirmed) return;
-
-        try {
-            const response = await fetch(
-                `http://localhost:5000/api/projects/${projectId}`,
-                {
-                    method: "DELETE",
-                    headers: {
-                        Authorization: `Bearer ${token}`,
-                    },
-                }
-            );
-
-            const data = await response.json();
-
-            if (!response.ok) {
-                throw new Error(
-                    data.message || "Failed to delete project"
-                );
-            }
-
-            setProjects((previous) =>
-                previous.filter(
-                    (project) => project._id !== projectId
-                )
-            );
-        } catch (error) {
-            console.error("Failed to delete project:", error);
-            alert(error.message);
-        }
-    };
-
-    const resetForm = () => {
-        setFormData({
-            title: "",
-            description: "",
-            technologies: "",
-            github: "",
-            liveDemo: "",
-            image: "",
-        });
-
-        setSelectedImage(null);
-        setImagePreview("");
-        setEditingProject(null);
-        setShowForm(false);
-    };
-
-    return (
-        <div className="min-h-screen bg-[#07051a] text-white px-6 py-8">
-            <div className="max-w-6xl mx-auto">
-
-                {/* HEADER */}
-                <div className="flex justify-between items-center mb-10">
-                    <div>
-                        <h1 className="text-3xl font-bold">
-                            Admin Dashboard
-                        </h1>
-
-                        <p className="text-gray-400 mt-1">
-                            Manage your portfolio projects
-                        </p>
-                    </div>
-
-                    <button
-                        onClick={handleLogout}
-                        className="px-4 py-2 rounded-lg bg-red-500/20 text-red-400 hover:bg-red-500/30 transition"
-                    >
-                        Logout
-                    </button>
-                </div>
-
-                {/* STATS */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mb-8">
-                    <div className="bg-white/5 border border-white/10 rounded-xl p-5">
-                        <p className="text-gray-400 text-sm">
-                            Total Projects
-                        </p>
-
-                        <p className="text-3xl font-bold mt-2">
-                            {projects.length}
-                        </p>
-                    </div>
-                </div>
-
-                {/* PROJECTS */}
-                <div className="bg-white/5 border border-white/10 rounded-xl p-6">
-
-                    <div className="flex justify-between items-center mb-6">
-                        <h2 className="text-xl font-semibold">
-                            Projects
-                        </h2>
-
-                        <button
-                            onClick={() => {
-                                resetForm();
-                                setShowForm(true);
-                            }}
-                            className="px-4 py-2 bg-purple-600 hover:bg-purple-700 rounded-lg transition"
-                        >
-                            + Add Project
-                        </button>
-                    </div>
-
-                    {/* FORM */}
-                    {showForm && (
-                        <form
-                            onSubmit={
-                                editingProject
-                                    ? handleUpdateProject
-                                    : handleAddProject
-                            }
-                            className="mb-8 p-6 bg-black/20 border border-white/10 rounded-xl"
-                        >
-                            <h3 className="text-lg font-semibold mb-5">
-                                {editingProject
-                                    ? "Edit Project"
-                                    : "Add Project"}
-                            </h3>
-
-                            <div className="grid gap-4">
-
-                                {/* TITLE */}
-                                <input
-                                    type="text"
-                                    name="title"
-                                    value={formData.title}
-                                    onChange={handleChange}
-                                    placeholder="Project title"
-                                    required
-                                    className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg outline-none focus:border-purple-500"
-                                />
-
-                                {/* DESCRIPTION */}
-                                <textarea
-                                    name="description"
-                                    value={formData.description}
-                                    onChange={handleChange}
-                                    placeholder="Project description"
-                                    rows="4"
-                                    required
-                                    className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg outline-none focus:border-purple-500"
-                                />
-
-                                {/* TECHNOLOGIES */}
-                                <input
-                                    type="text"
-                                    name="technologies"
-                                    value={formData.technologies}
-                                    onChange={handleChange}
-                                    placeholder="Technologies: React, TypeScript, MongoDB"
-                                    required
-                                    className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg outline-none focus:border-purple-500"
-                                />
-
-                                {/* GITHUB */}
-                                <input
-                                    type="url"
-                                    name="github"
-                                    value={formData.github}
-                                    onChange={handleChange}
-                                    placeholder="GitHub URL"
-                                    className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg outline-none focus:border-purple-500"
-                                />
-
-                                {/* LIVE DEMO */}
-                                <input
-                                    type="url"
-                                    name="liveDemo"
-                                    value={formData.liveDemo}
-                                    onChange={handleChange}
-                                    placeholder="Live Demo URL"
-                                    className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg outline-none focus:border-purple-500"
-                                />
-
-                                {/* IMAGE UPLOAD */}
-                                <div>
-                                    <label className="block text-sm text-gray-400 mb-2">
-                                        Project Image
-                                    </label>
-
-                                    <div
-                                        onDrop={handleDrop}
-                                        onDragOver={handleDragOver}
-                                        onClick={() =>
-                                            document
-                                                .getElementById(
-                                                    "project-image"
-                                                )
-                                                .click()
-                                        }
-                                        className="border-2 border-dashed border-white/10 hover:border-purple-500 rounded-lg p-6 text-center cursor-pointer transition"
-                                    >
-                                        <input
-                                            id="project-image"
-                                            type="file"
-                                            accept="image/*"
-                                            onChange={handleFileInput}
-                                            className="hidden"
-                                        />
-
-                                        {imagePreview ? (
-                                            <div>
-                                                <img
-                                                    src={imagePreview}
-                                                    alt="Project preview"
-                                                    className="mx-auto max-h-48 rounded-lg object-cover"
-                                                />
-
-                                                <p className="text-sm text-gray-400 mt-3">
-                                                    Click or drop another
-                                                    image to replace it
-                                                </p>
-                                            </div>
-                                        ) : (
-                                            <>
-                                                <p className="text-gray-300">
-                                                    Drag & drop an image here
-                                                </p>
-
-                                                <p className="text-sm text-gray-500 mt-1">
-                                                    or click to choose a file
-                                                </p>
-
-                                                <p className="text-xs text-gray-600 mt-2">
-                                                    Maximum size: 5MB
-                                                </p>
-                                            </>
-                                        )}
-                                    </div>
-                                </div>
-                            </div>
-
-                            {/* BUTTONS */}
-                            <div className="flex gap-3 mt-6">
-                                <button
-                                    type="submit"
-                                    disabled={uploadingImage}
-                                    className="px-5 py-2 bg-purple-600 hover:bg-purple-700 disabled:opacity-50 rounded-lg transition"
-                                >
-                                    {uploadingImage
-                                        ? "Uploading..."
-                                        : editingProject
-                                        ? "Update Project"
-                                        : "Add Project"}
-                                </button>
-
-                                <button
-                                    type="button"
-                                    onClick={resetForm}
-                                    className="px-5 py-2 bg-white/10 hover:bg-white/20 rounded-lg transition"
-                                >
-                                    Cancel
-                                </button>
-                            </div>
-                        </form>
-                    )}
-
-                    {/* PROJECT LIST */}
-                    {loading ? (
-                        <p className="text-gray-400">
-                            Loading projects...
-                        </p>
-                    ) : projects.length === 0 ? (
-                        <p className="text-gray-400">
-                            No projects yet.
-                        </p>
-                    ) : (
-                        <div className="space-y-4">
-                            {projects.map((project) => (
-                                <div
-                                    key={project._id}
-                                    className="p-5 bg-black/20 border border-white/10 rounded-xl"
-                                >
-                                    <div className="flex flex-col md:flex-row gap-5">
-
-                                        {project.image && (
-                                            <img
-                                                src={project.image}
-                                                alt={project.title}
-                                                className="w-full md:w-40 h-28 object-cover rounded-lg"
-                                            />
-                                        )}
-
-                                        <div className="flex-1">
-                                            <h3 className="text-lg font-semibold">
-                                                {project.title}
-                                            </h3>
-
-                                            <p className="text-gray-400 text-sm mt-2">
-                                                {project.description}
-                                            </p>
-
-                                            <p className="text-purple-400 text-sm mt-2">
-                                                {Array.isArray(
-                                                    project.technologies
-                                                )
-                                                    ? project.technologies.join(
-                                                          " • "
-                                                      )
-                                                    : project.technologies}
-                                            </p>
-
-                                            <div className="flex gap-3 mt-4">
-                                                <button
-                                                    onClick={() =>
-                                                        handleEditClick(
-                                                            project
-                                                        )
-                                                    }
-                                                    className="px-4 py-2 bg-blue-500/20 text-blue-400 rounded-lg hover:bg-blue-500/30 transition"
-                                                >
-                                                    Edit
-                                                </button>
-
-                                                <button
-                                                    onClick={() =>
-                                                        handleDeleteProject(
-                                                            project._id
-                                                        )
-                                                    }
-                                                    className="px-4 py-2 bg-red-500/20 text-red-400 rounded-lg hover:bg-red-500/30 transition"
-                                                >
-                                                    Delete
-                                                </button>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-                    )}
-                </div>
-            </div>
-        </div>
-    );
+import { useCallback, useEffect, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import ThemeToggle from '../components/ThemeToggle'
+import {
+  createAchievement,
+  deleteAchievement,
+  getAchievements,
+  updateAchievement
+} from '../services/achievementService'
+import {
+  createProject,
+  deleteProject,
+  getProjects,
+  updateProject
+} from '../services/projectService'
+
+const navigation = [
+  { id: 'overview', label: 'Overview', icon: '◫' },
+  { id: 'projects', label: 'Projects', icon: '◇' },
+  { id: 'achievements', label: 'Achievements', icon: '✳' },
+  { id: 'profile', label: 'Profile & settings', icon: '◎' }
+]
+
+const emptyProject = {
+  title: '',
+  description: '',
+  technologies: '',
+  githubUrl: '',
+  liveUrl: '',
+  image: ''
 }
 
-export default AdminDashboard;
+const emptyAchievement = {
+  title: '',
+  type: '',
+  issuer: '',
+  date: '',
+  description: '',
+  proofUrl: '',
+  image: ''
+}
+
+function getId(item) {
+  return item._id || item.id
+}
+
+function getErrorMessage(error) {
+  return error instanceof Error ? error.message : 'request failed'
+}
+
+function AdminDashboard() {
+  const navigate = useNavigate()
+  const [activeView, setActiveView] = useState('overview')
+  const [projects, setProjects] = useState([])
+  const [achievements, setAchievements] = useState([])
+  const [projectStatus, setProjectStatus] = useState('loading')
+  const [achievementStatus, setAchievementStatus] = useState('loading')
+  const [projectError, setProjectError] = useState('')
+  const [achievementError, setAchievementError] = useState('')
+  const [notice, setNotice] = useState(null)
+  const [projectForm, setProjectForm] = useState(null)
+  const [achievementForm, setAchievementForm] = useState(null)
+  const [saving, setSaving] = useState(false)
+
+  const loadDashboard = useCallback(async () => {
+    const [projectResult, achievementResult] = await Promise.allSettled([
+      getProjects(),
+      getAchievements()
+    ])
+
+    if (projectResult.status === 'fulfilled') {
+      setProjects(projectResult.value)
+      setProjectStatus('ready')
+      setProjectError('')
+    } else {
+      setProjectStatus('error')
+      setProjectError(`Projects API unavailable: ${getErrorMessage(projectResult.reason)}`)
+    }
+
+    if (achievementResult.status === 'fulfilled') {
+      setAchievements(achievementResult.value)
+      setAchievementStatus('ready')
+      setAchievementError('')
+    } else {
+      setAchievementStatus('error')
+      setAchievementError(`Achievements API unavailable: ${getErrorMessage(achievementResult.reason)}`)
+    }
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    queueMicrotask(() => {
+      if (!cancelled) loadDashboard()
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [loadDashboard])
+
+  function handleLogout() {
+    localStorage.removeItem('token')
+    navigate('/admin/login')
+  }
+
+  function startProjectEdit(project) {
+    setNotice(null)
+    setProjectForm({
+      id: getId(project),
+      values: {
+        title: project.title || '',
+        description: project.description || '',
+        technologies: Array.isArray(project.technologies) ? project.technologies.join(', ') : '',
+        githubUrl: project.githubUrl || project.github || '',
+        liveUrl: project.liveUrl || project.liveDemo || '',
+        image: project.image || ''
+      }
+    })
+  }
+
+  async function saveProject(event) {
+    event.preventDefault()
+    const { id, values } = projectForm
+    const project = {
+      title: values.title.trim(),
+      description: values.description.trim(),
+      technologies: values.technologies.split(',').map((item) => item.trim()).filter(Boolean),
+      githubUrl: values.githubUrl.trim(),
+      liveUrl: values.liveUrl.trim(),
+      image: values.image.trim()
+    }
+
+    setSaving(true)
+    setNotice(null)
+    try {
+      if (id) await updateProject(id, project)
+      else await createProject(project)
+      setProjectForm(null)
+      await loadDashboard()
+      setNotice({ type: 'success', text: `Project ${id ? 'updated' : 'created'} successfully.` })
+    } catch (error) {
+      setNotice({ type: 'error', text: error.message || 'The project could not be saved.' })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function removeProject(project) {
+    if (!window.confirm(`Delete "${project.title}"? This cannot be undone.`)) return
+
+    setNotice(null)
+    try {
+      await deleteProject(getId(project))
+      await loadDashboard()
+      setNotice({ type: 'success', text: 'Project deleted.' })
+    } catch (error) {
+      setNotice({ type: 'error', text: error.message || 'The project could not be deleted.' })
+    }
+  }
+
+  function startAchievementEdit(achievement) {
+    setNotice(null)
+    setAchievementForm({
+      id: getId(achievement),
+      values: {
+        title: achievement.title || '',
+        type: achievement.type || '',
+        issuer: achievement.issuer || '',
+        date: achievement.date ? achievement.date.slice(0, 10) : '',
+        description: achievement.description || '',
+        proofUrl: achievement.proofUrl || '',
+        image: achievement.image || ''
+      }
+    })
+  }
+
+  async function saveAchievement(event) {
+    event.preventDefault()
+    const { id, values } = achievementForm
+    const achievement = Object.fromEntries(
+      Object.entries(values).map(([key, value]) => [key, typeof value === 'string' ? value.trim() : value])
+    )
+
+    setSaving(true)
+    setNotice(null)
+    try {
+      if (id) await updateAchievement(id, achievement)
+      else await createAchievement(achievement)
+      setAchievementForm(null)
+      await loadDashboard()
+      setNotice({ type: 'success', text: `Achievement ${id ? 'updated' : 'created'} successfully.` })
+    } catch (error) {
+      setNotice({
+        type: 'error',
+        text: error.message || 'The achievements API is unavailable; nothing was saved.'
+      })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function removeAchievement(achievement) {
+    if (!window.confirm(`Delete "${achievement.title}"? This cannot be undone.`)) return
+
+    setNotice(null)
+    try {
+      await deleteAchievement(getId(achievement))
+      await loadDashboard()
+      setNotice({ type: 'success', text: 'Achievement deleted.' })
+    } catch (error) {
+      setNotice({ type: 'error', text: error.message || 'The achievement could not be deleted.' })
+    }
+  }
+
+  function renderProjectForm() {
+    if (!projectForm) return null
+
+    const { id, values } = projectForm
+    return (
+      <form className="admin-form" onSubmit={saveProject}>
+        <div className="admin-form-heading">
+          <div>
+            <p className="eyebrow">{id ? 'Update portfolio' : 'Add to portfolio'}</p>
+            <h3>{id ? 'Edit project' : 'New project'}</h3>
+          </div>
+          <button type="button" className="icon-button" onClick={() => setProjectForm(null)} aria-label="Close project form">
+            ×
+          </button>
+        </div>
+
+        <div className="form-grid">
+          <label>
+            Project name
+            <input
+              required
+              maxLength="100"
+              value={values.title}
+              onChange={(event) => setProjectForm((current) => ({
+                ...current,
+                values: { ...current.values, title: event.target.value }
+              }))}
+            />
+          </label>
+          <label className="form-span-2">
+            Description
+            <textarea
+              required
+              rows="4"
+              maxLength="1500"
+              value={values.description}
+              onChange={(event) => setProjectForm((current) => ({
+                ...current,
+                values: { ...current.values, description: event.target.value }
+              }))}
+            />
+          </label>
+          <label className="form-span-2">
+            Technologies
+            <input
+              required
+              value={values.technologies}
+              onChange={(event) => setProjectForm((current) => ({
+                ...current,
+                values: { ...current.values, technologies: event.target.value }
+              }))}
+              placeholder="React, FastAPI, MongoDB"
+            />
+            <small>Separate technologies with commas.</small>
+          </label>
+          <label>
+            GitHub URL
+            <input
+              type="url"
+              value={values.githubUrl}
+              onChange={(event) => setProjectForm((current) => ({
+                ...current,
+                values: { ...current.values, githubUrl: event.target.value }
+              }))}
+              placeholder="https://github.com/..."
+            />
+          </label>
+          <label>
+            Live demo URL
+            <input
+              type="url"
+              value={values.liveUrl}
+              onChange={(event) => setProjectForm((current) => ({
+                ...current,
+                values: { ...current.values, liveUrl: event.target.value }
+              }))}
+              placeholder="https://..."
+            />
+          </label>
+          <label className="form-span-2">
+            Image URL
+            <input
+              type="url"
+              value={values.image}
+              onChange={(event) => setProjectForm((current) => ({
+                ...current,
+                values: { ...current.values, image: event.target.value }
+              }))}
+              placeholder="https://..."
+            />
+            <small>Project image uploads need a storage endpoint; this form saves a URL only.</small>
+          </label>
+        </div>
+
+        <div className="form-actions">
+          <button type="submit" className="button button-primary" disabled={saving}>
+            {saving ? 'Saving…' : id ? 'Save changes' : 'Create project'}
+          </button>
+          <button type="button" className="button button-quiet" onClick={() => setProjectForm(null)}>
+            Cancel
+          </button>
+        </div>
+      </form>
+    )
+  }
+
+  function renderAchievementForm() {
+    if (!achievementForm) return null
+
+    const { id, values } = achievementForm
+    return (
+      <form className="admin-form" onSubmit={saveAchievement}>
+        <div className="admin-form-heading">
+          <div>
+            <p className="eyebrow">{id ? 'Update milestone' : 'Add a verified item'}</p>
+            <h3>{id ? 'Edit achievement' : 'New achievement'}</h3>
+          </div>
+          <button type="button" className="icon-button" onClick={() => setAchievementForm(null)} aria-label="Close achievement form">
+            ×
+          </button>
+        </div>
+        <p className="integration-note">
+          Achievement management requires the portfolio API’s <code>/achievements</code> endpoints. If they
+          are not deployed, saving will show the API error and keep your data unchanged.
+        </p>
+        <div className="form-grid">
+          {[
+            ['title', 'Title'],
+            ['type', 'Type'],
+            ['issuer', 'Issuer']
+          ].map(([field, label]) => (
+            <label key={field}>
+              {label}
+              <input
+                required={field === 'title'}
+                maxLength="120"
+                value={values[field]}
+                onChange={(event) => setAchievementForm((current) => ({
+                  ...current,
+                  values: { ...current.values, [field]: event.target.value }
+                }))}
+              />
+            </label>
+          ))}
+          <label>
+            Date
+            <input
+              type="date"
+              value={values.date}
+              onChange={(event) => setAchievementForm((current) => ({
+                ...current,
+                values: { ...current.values, date: event.target.value }
+              }))}
+            />
+          </label>
+          <label className="form-span-2">
+            Description
+            <textarea
+              rows="3"
+              maxLength="1200"
+              value={values.description}
+              onChange={(event) => setAchievementForm((current) => ({
+                ...current,
+                values: { ...current.values, description: event.target.value }
+              }))}
+            />
+          </label>
+          <label>
+            Credential URL
+            <input
+              type="url"
+              value={values.proofUrl}
+              onChange={(event) => setAchievementForm((current) => ({
+                ...current,
+                values: { ...current.values, proofUrl: event.target.value }
+              }))}
+              placeholder="https://..."
+            />
+          </label>
+          <label>
+            Image URL
+            <input
+              type="url"
+              value={values.image}
+              onChange={(event) => setAchievementForm((current) => ({
+                ...current,
+                values: { ...current.values, image: event.target.value }
+              }))}
+              placeholder="https://..."
+            />
+          </label>
+        </div>
+        <div className="form-actions">
+          <button type="submit" className="button button-primary" disabled={saving}>
+            {saving ? 'Saving…' : id ? 'Save changes' : 'Create achievement'}
+          </button>
+          <button type="button" className="button button-quiet" onClick={() => setAchievementForm(null)}>
+            Cancel
+          </button>
+        </div>
+      </form>
+    )
+  }
+
+  const featuredCount = projectStatus === 'ready' && projects.length > 0 && projects.every((project) => 'featured' in project)
+    ? projects.filter((project) => project.featured).length
+    : null
+
+  return (
+    <div className="admin-shell">
+      <aside className="admin-sidebar">
+        <Link className="admin-brand" to="/">
+          <span className="brand-mark">VK</span>
+          <span>
+            <strong>Vithal Kerkar</strong>
+            <small>Portfolio admin</small>
+          </span>
+        </Link>
+
+        <nav className="admin-nav" aria-label="Admin sections">
+          <span className="admin-nav-label">WORKSPACE</span>
+          {navigation.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className={activeView === item.id ? 'nav-selected' : ''}
+              aria-current={activeView === item.id ? 'page' : undefined}
+              onClick={() => {
+                setActiveView(item.id)
+                setNotice(null)
+              }}
+            >
+              <span aria-hidden="true">{item.icon}</span>
+              {item.label}
+            </button>
+          ))}
+        </nav>
+
+        <div className="admin-sidebar-bottom">
+          <p>Signed in as administrator</p>
+          <button type="button" className="admin-logout" onClick={handleLogout}>Log out</button>
+        </div>
+      </aside>
+
+      <main className="admin-main">
+        <header className="admin-header">
+          <div>
+            <p className="eyebrow">Private workspace</p>
+            <h1>{navigation.find((item) => item.id === activeView)?.label}</h1>
+          </div>
+          <div className="admin-header-actions">
+            <Link className="admin-public-link" to="/">View portfolio <span aria-hidden="true">↗</span></Link>
+            <ThemeToggle />
+          </div>
+        </header>
+
+        {notice && (
+          <div className={`admin-notice ${notice.type}`} role={notice.type === 'error' ? 'alert' : 'status'}>
+            <span>{notice.text}</span>
+            <button type="button" onClick={() => setNotice(null)} aria-label="Dismiss message">×</button>
+          </div>
+        )}
+
+        {activeView === 'overview' && (
+          <>
+            <section className="admin-stats" aria-label="Portfolio overview">
+              <article className="stat-card">
+                <span>Projects</span>
+                <strong>{projectStatus === 'ready' ? projects.length : '—'}</strong>
+                <small>{projectStatus === 'error' ? 'Unavailable from API' : 'In your portfolio'}</small>
+              </article>
+              <article className="stat-card">
+                <span>Achievements</span>
+                <strong>{achievementStatus === 'ready' ? achievements.length : '—'}</strong>
+                <small>{achievementStatus === 'error' ? 'API not connected' : 'Published milestones'}</small>
+              </article>
+              <article className="stat-card">
+                <span>Featured projects</span>
+                <strong>{featuredCount ?? '—'}</strong>
+                <small>{featuredCount === null ? 'Not provided by current API' : 'Marked for emphasis'}</small>
+              </article>
+            </section>
+
+            <section className="admin-panel overview-panel">
+              <div className="panel-header">
+                <div>
+                  <p className="eyebrow">Latest entries</p>
+                  <h2>Recent projects</h2>
+                </div>
+                <button type="button" className="text-button" onClick={() => setActiveView('projects')}>Manage projects</button>
+              </div>
+              {projectStatus === 'loading' && <p className="empty-state">Loading project data…</p>}
+              {projectStatus === 'error' && (
+                <div className="empty-state error-state">
+                  <p>{projectError}</p>
+                  <button type="button" className="text-button" onClick={loadDashboard}>Retry</button>
+                </div>
+              )}
+              {projectStatus === 'ready' && projects.length === 0 && (
+                <p className="empty-state">No projects yet. Add a real project when it’s ready to share.</p>
+              )}
+              {projectStatus === 'ready' && projects.length > 0 && (
+                <div className="overview-project-list">
+                  {projects.slice(0, 4).map((project) => (
+                    <div className="overview-project-row" key={getId(project) || project.title}>
+                      <span className="overview-project-icon" aria-hidden="true">↗</span>
+                      <div><strong>{project.title}</strong><small>{project.category || 'Project'}</small></div>
+                      <button type="button" onClick={() => {
+                        setActiveView('projects')
+                        startProjectEdit(project)
+                      }}>Edit</button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            <section className="admin-panel activity-panel">
+              <div className="panel-header">
+                <div><p className="eyebrow">Activity</p><h2>Recent changes</h2></div>
+              </div>
+              <p className="empty-state">The current API does not expose activity history, so no activity is shown.</p>
+            </section>
+          </>
+        )}
+
+        {activeView === 'projects' && (
+          <section className="admin-panel">
+            <div className="panel-header">
+              <div>
+                <p className="eyebrow">Portfolio content</p>
+                <h2>Projects</h2>
+              </div>
+              <button
+                type="button"
+                className="button button-primary small-button"
+                onClick={() => {
+                  setNotice(null)
+                  setProjectForm({ id: null, values: { ...emptyProject } })
+                }}
+              >
+                + Add project
+              </button>
+            </div>
+            <p className="integration-note">
+              The current API supports project text, links, and image URLs. Category and featured fields,
+              plus file uploads, require backend support before they can be managed here.
+            </p>
+            {renderProjectForm()}
+            {projectStatus === 'loading' && <p className="empty-state">Loading projects…</p>}
+            {projectStatus === 'error' && (
+              <div className="empty-state error-state">
+                <p>{projectError}</p>
+                <button type="button" className="text-button" onClick={loadDashboard}>Try again</button>
+              </div>
+            )}
+            {projectStatus === 'ready' && projects.length === 0 && (
+              <p className="empty-state">No projects yet. Add a real project to populate the public portfolio.</p>
+            )}
+            {projectStatus === 'ready' && projects.length > 0 && (
+              <div className="project-list">
+                {projects.map((project) => (
+                  <article key={getId(project) || project.title} className="admin-project-card">
+                    {project.image && <img src={project.image} alt="" className="admin-project-image" />}
+                    <div className="admin-project-content">
+                      <div className="project-header-row">
+                        <div>
+                          <h3>{project.title}</h3>
+                          <span className="project-pill">{project.category || 'Project'}</span>
+                        </div>
+                      </div>
+                      <p>{project.description}</p>
+                      <div className="tech-list compact-list">
+                        {(Array.isArray(project.technologies) ? project.technologies : []).map((technology) => (
+                          <span key={`${getId(project)}-${technology}`}>{technology}</span>
+                        ))}
+                      </div>
+                      <div className="admin-project-actions">
+                        <button type="button" className="button button-quiet small-button" onClick={() => startProjectEdit(project)}>Edit</button>
+                        <button type="button" className="button button-danger small-button" onClick={() => removeProject(project)}>Delete</button>
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
+        {activeView === 'achievements' && (
+          <section className="admin-panel">
+            <div className="panel-header">
+              <div>
+                <p className="eyebrow">Verified milestones</p>
+                <h2>Achievements</h2>
+              </div>
+              <button
+                type="button"
+                className="button button-primary small-button"
+                onClick={() => {
+                  setNotice(null)
+                  setAchievementForm({ id: null, values: { ...emptyAchievement } })
+                }}
+              >
+                + Add achievement
+              </button>
+            </div>
+            {renderAchievementForm()}
+            {achievementStatus === 'loading' && <p className="empty-state">Loading achievements…</p>}
+            {achievementStatus === 'error' && (
+              <div className="integration-state" role="status">
+                <span className="integration-state-icon" aria-hidden="true">↗</span>
+                <h3>Achievement API not available</h3>
+                <p>{achievementError}</p>
+                <p>No sample achievements are shown and no data has been changed.</p>
+                <button type="button" className="text-button" onClick={loadDashboard}>Retry connection</button>
+              </div>
+            )}
+            {achievementStatus === 'ready' && achievements.length === 0 && (
+              <p className="empty-state">No achievements have been published yet.</p>
+            )}
+            {achievementStatus === 'ready' && achievements.length > 0 && (
+              <div className="admin-achievement-list">
+                {achievements.map((achievement) => (
+                  <article className="admin-achievement-row" key={getId(achievement) || achievement.title}>
+                    <div className="admin-achievement-mark" aria-hidden="true">✳</div>
+                    <div className="admin-achievement-content">
+                      <span className="achievement-badge">{achievement.type || 'Achievement'}</span>
+                      <h3>{achievement.title}</h3>
+                      <p>{[achievement.issuer, achievement.date].filter(Boolean).join(' · ')}</p>
+                      {achievement.description && <small>{achievement.description}</small>}
+                    </div>
+                    <div className="admin-project-actions">
+                      <button type="button" className="button button-quiet small-button" onClick={() => startAchievementEdit(achievement)}>Edit</button>
+                      <button type="button" className="button button-danger small-button" onClick={() => removeAchievement(achievement)}>Delete</button>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
+        {activeView === 'profile' && (
+          <section className="profile-settings-grid">
+            <article className="admin-panel profile-settings-card">
+              <div className="panel-header">
+                <div><p className="eyebrow">Public profile</p><h2>Profile details</h2></div>
+              </div>
+              <dl className="profile-detail-list">
+                <div><dt>Name</dt><dd>Vithal Kerkar</dd></div>
+                <div><dt>Role</dt><dd>Second-year CSE student</dd></div>
+                <div><dt>Institution</dt><dd>Goa Engineering College</dd></div>
+                <div><dt>Location</dt><dd>Goa, India</dd></div>
+                <div><dt>GitHub</dt><dd><a href="https://github.com/Kerkar831152" target="_blank" rel="noreferrer">Kerkar831152 ↗</a></dd></div>
+              </dl>
+              <p className="integration-note">
+                Profile editing is read-only until a profile API is available. These details are not saved from this page.
+              </p>
+            </article>
+
+            <article className="admin-panel profile-settings-card">
+              <div className="panel-header">
+                <div><p className="eyebrow">Appearance</p><h2>Theme preference</h2></div>
+              </div>
+              <p className="profile-settings-copy">
+                Use the theme control in the workspace header to switch Light or Dark. The preference is shared
+                with the public portfolio; ambient day/night effects still follow local time.
+              </p>
+            </article>
+
+            <article className="admin-panel profile-settings-card">
+              <div className="panel-header">
+                <div><p className="eyebrow">Contact &amp; résumé</p><h2>Public details</h2></div>
+              </div>
+              <p className="profile-settings-copy">
+                No public email or résumé file is configured. Add a contact address or résumé asset to the profile API before publishing it here.
+              </p>
+              <span className="integration-status">Not configured</span>
+            </article>
+          </section>
+        )}
+      </main>
+    </div>
+  )
+}
+
+export default AdminDashboard
