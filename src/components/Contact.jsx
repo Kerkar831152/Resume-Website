@@ -12,10 +12,10 @@ function Contact() {
     setStatus('submitting')
     setNotice('')
     try {
-      await submitContactMessage(values)
+      const response = await submitContactMessage(values)
       form.reset()
       setStatus('success')
-      setNotice('Thanks for reaching out. Your message has been received.')
+      setNotice(response?.message || 'Your message has been sent.')
     } catch (error) {
       setStatus('error')
       setNotice(error instanceof Error ? error.message : 'Your message could not be sent. Please try again.')
@@ -91,7 +91,7 @@ function Contact() {
           <button className="button button-primary" type="submit" disabled={status === 'submitting'}>
             {status === 'submitting' ? 'Sending…' : 'Send message'} <span aria-hidden="true">↗</span>
           </button>
-          <small className="form-hint">Your message is saved to the portfolio database.</small>
+          <small className="form-hint">Your message will be sent directly to my email</small>
         </form>
       </div>
     </section>
