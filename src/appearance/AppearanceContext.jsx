@@ -18,6 +18,11 @@ function getInitialTheme() {
   return storedTheme === 'light' || storedTheme === 'dark' ? storedTheme : getSystemTheme()
 }
 
+function hasSavedTheme() {
+  const storedTheme = localStorage.getItem('portfolio-theme')
+  return storedTheme === 'light' || storedTheme === 'dark'
+}
+
 function getMillisecondsUntilBoundary(date = new Date()) {
   const nextBoundary = new Date(date)
   const nextHour =
@@ -33,18 +38,31 @@ function getMillisecondsUntilBoundary(date = new Date()) {
 
 export function AppearanceProvider({ children }) {
   const [theme, setThemeState] = useState(getInitialTheme)
+  const [hasManualPreference, setHasManualPreference] = useState(hasSavedTheme)
   const [automaticAppearance, setAutomaticAppearance] = useState(() => getLocalAppearance())
   const toggleTheme = useCallback(
-    () => setThemeState((currentTheme) => (currentTheme === 'dark' ? 'light' : 'dark')),
+    () => {
+      setThemeState((currentTheme) => (currentTheme === 'dark' ? 'light' : 'dark'))
+      setHasManualPreference(true)
+    },
     []
   )
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
-    localStorage.setItem('portfolio-theme', theme)
+    if (hasManualPreference) localStorage.setItem('portfolio-theme', theme)
     const themeColor = document.querySelector('meta[name="theme-color"]')
-    if (themeColor) themeColor.content = theme === 'light' ? '#f5f4f8' : '#070b17'
-  }, [theme])
+    if (themeColor) themeColor.content = theme === 'light' ? '#f6f4ee' : '#0c1114'
+  }, [hasManualPreference, theme])
+
+  useEffect(() => {
+    if (hasManualPreference) return undefined
+
+    const preference = window.matchMedia('(prefers-color-scheme: dark)')
+    const syncSystemTheme = () => setThemeState(preference.matches ? 'dark' : 'light')
+    preference.addEventListener('change', syncSystemTheme)
+    return () => preference.removeEventListener('change', syncSystemTheme)
+  }, [hasManualPreference])
 
   useEffect(() => {
     document.documentElement.dataset.appearance = automaticAppearance
@@ -80,7 +98,13 @@ export function AppearanceProvider({ children }) {
   useEffect(() => {
     const syncPreferences = (event) => {
       if (event.key !== 'portfolio-theme') return
-      if (event.newValue === 'light' || event.newValue === 'dark') setThemeState(event.newValue)
+      if (event.newValue === 'light' || event.newValue === 'dark') {
+        setHasManualPreference(true)
+        setThemeState(event.newValue)
+      } else {
+        setHasManualPreference(false)
+        setThemeState(getSystemTheme())
+      }
     }
 
     window.addEventListener('storage', syncPreferences)

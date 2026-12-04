@@ -1,10 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { getProjects } from '../services/projectService'
 
+function getProjectCategory(project) {
+  const category = (project.category || '').toLowerCase()
+  if (category.includes('mobile')) return 'Mobile Applications'
+  if (category.includes('hardware') || category.includes('iot')) return 'Hardware / IoT'
+  return 'Web Development'
+}
+
 function Projects() {
   const [projects, setProjects] = useState([])
   const [status, setStatus] = useState('loading')
-  const [filter, setFilter] = useState('All')
+  const [filter, setFilter] = useState('All Projects')
   const [searchTerm, setSearchTerm] = useState('')
   const [selectedProject, setSelectedProject] = useState(null)
   const [error, setError] = useState('')
@@ -58,16 +65,14 @@ function Projects() {
     }
   }, [loadProjects])
 
-  const filters = useMemo(() => [
-    'All',
-    ...new Set(projects.map((project) => project.category || 'Other'))
-  ], [projects])
+  const filters = ['All Projects', 'Web Development', 'Mobile Applications', 'Hardware / IoT']
 
   const visibleProjects = useMemo(() => {
     const query = searchTerm.trim().toLowerCase()
 
     return projects.filter((project) => {
-      const matchesFilter = filter === 'All' || (project.category || 'Other') === filter
+      const category = getProjectCategory(project)
+      const matchesFilter = filter === 'All Projects' || category === filter
       if (!matchesFilter) return false
       if (!query) return true
 
@@ -84,10 +89,7 @@ function Projects() {
     })
   }, [filter, projects, searchTerm])
 
-  const featuredProject = visibleProjects.find((project) => project.featured) || visibleProjects[0]
-  const cards = featuredProject
-    ? [featuredProject, ...visibleProjects.filter((project) => project !== featuredProject)]
-    : []
+  const cards = [...visibleProjects].sort((first, second) => Number(Boolean(second.featured)) - Number(Boolean(first.featured)))
 
   return (
     <section id="projects" className="section">
@@ -175,7 +177,7 @@ function Projects() {
 
                 <div className="project-body">
                   <div className="project-meta">
-                    {project.category || 'Other'}
+                    {getProjectCategory(project)}
                     <span>↗</span>
                   </div>
                   <h3>{project.title}</h3>
@@ -259,7 +261,7 @@ function Projects() {
 
             <div className="modal-body">
               <span className="project-meta">
-                {selectedProject.category || 'Other'}
+                {getProjectCategory(selectedProject)}
                 {selectedProject.featured && <span className="featured-pill">Featured</span>}
               </span>
               <h3 id="project-modal-title">{selectedProject.title}</h3>

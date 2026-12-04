@@ -1,4 +1,5 @@
 const links = ['About', 'Skills', 'Projects', 'Education', 'Achievements', 'Contact']
+const linkedInUrl = import.meta.env.VITE_LINKEDIN_URL
 
 function Footer() {
   return (
@@ -19,6 +20,11 @@ function Footer() {
         <a className="footer-social" href="https://github.com/Kerkar831152" target="_blank" rel="noreferrer">
           GitHub <span aria-hidden="true">↗</span>
         </a>
+        {linkedInUrl && (
+          <a className="footer-social" href={linkedInUrl} target="_blank" rel="noreferrer">
+            LinkedIn <span aria-hidden="true">↗</span>
+          </a>
+        )}
 
         <small>© {new Date().getFullYear()} Vithal Kerkar. Built with curiosity.</small>
       </div>

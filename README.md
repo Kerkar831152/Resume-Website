@@ -1,35 +1,49 @@
 # Vithal Kerkar · Portfolio
 
-Responsive React 19 and Vite portfolio with a compact profile, skills and project showcase, automatic local-time day/night ambience, and a separate API-backed admin workspace.
+Responsive React 19 and Vite portfolio with light/dark themes, API-backed projects and achievements, a protected admin workspace, and a MongoDB-backed contact form.
 
 ## Run locally
+
+Install and start the frontend from the repository root:
 
 ```sh
 npm install
 npm run dev
 ```
 
-The public project listing requests `GET /api/projects` from `http://localhost:5000/api` by default. Set `VITE_API_BASE_URL` in a local `.env` file to use another API base URL. The admin login uses `POST /api/auth/login`; project changes use the protected project API and require a valid backend-issued token. Frontend route checks are only a convenience; backend authorization must enforce every protected operation.
+Start the Express backend separately:
 
-The admin workspace has Overview, Projects, Achievements, and Profile & Settings sections. Project CRUD uses the existing API fields; category and featured markers are displayed if returned by the API but are not editable until the backend model supports them. Project images can be set by URL; file uploads need a storage endpoint.
+```sh
+cd Backend
+npm install
+npm run dev
+```
+
+The backend requires `MONGODB_URI`, `JWT_SECRET`, and `ADMIN_EMAIL` in `Backend/.env`. The frontend uses `http://localhost:5000/api` by default; set `VITE_API_BASE_URL` in a root `.env` file to use another API base URL.
+
+## API and admin
+
+- `GET /api/projects` returns public projects. Admin create/update/delete requests require a valid JWT.
+- Projects support category, featured status, project links, technologies, and image URLs. Image uploads still require a storage service.
+- `GET /api/achievements` returns published achievements. Admin changes use JWT-protected create/update/delete endpoints.
+- `POST /api/contact` validates and saves contact messages to MongoDB. It does not send email notifications.
+- Admin sign-in remains at `/admin/login`; the protected dashboard remains at `/admin/dashboard`.
+
+The contact form and public sections show backend errors rather than substituting mock content.
+
+## Optional public profile links
+
+Set these frontend environment variables to show the matching links:
+
+- `VITE_CONTACT_EMAIL`
+- `VITE_LINKEDIN_URL`
+- `VITE_RESUME_URL`
+
+The hero photography is served by Unsplash with responsive image parameters; the AshenAudit mark is stored at `public/images/Ashenaudit.png`. Update the hero image source in `src/components/Hero.jsx` if you want to use a personal photo instead.
 
 ## Checks
 
 ```sh
 npm run build
 npm run lint
-```
-
-The current backend does not provide achievements endpoints, project image uploads, profile settings, activity history, or `/api/auth/me`; these remain integration work. The public achievements section displays only real API data and an explicit loading, empty, or unavailable state. The contact form includes a subject and prepares a draft in the visitor's email app; it does not send or store messages. Set `VITE_CONTACT_EMAIL` to prefill the recipient address.
-
-## Appearance and profile photo
-
-The theme toggle selects Light or Dark and stores that preference in local storage. Atmospheric day/night effects follow local device time (day from 6:00 AM to 6:00 PM) independently of the chosen theme and recheck when the tab becomes visible. The same theme is shared by the public portfolio and admin pages.
-
-The hero intentionally reserves an empty photo frame. To add a profile image later, place it at `public/images/profile.jpg` and replace the empty frame in `src/components/Hero.jsx` with:
-
-```jsx
-<div className="portrait-frame">
-  <img src="/images/profile.jpg" alt="Portrait of Vithal Kerkar" />
-</div>
 ```

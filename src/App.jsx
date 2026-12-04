@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
 import Navbar from './components/Navbar'
 import Hero from './components/Hero'
 import About from './components/About'
@@ -55,6 +54,7 @@ function App() {
   useEffect(() => {
     const onScroll = () => {
       setShowTop(window.scrollY > 500)
+      document.querySelector('.navbar')?.classList.toggle('navbar-scrolled', window.scrollY > 24)
       const scrollableHeight = document.documentElement.scrollHeight - window.innerHeight
       const progress = scrollableHeight > 0 ? (window.scrollY / scrollableHeight) * 100 : 0
       document.documentElement.style.setProperty('--scroll-progress', `${progress}%`)
@@ -87,7 +87,6 @@ function App() {
           ↑
         </button>
       )}
-      <Link className="admin-entry" to="/admin/login">Admin</Link>
     </div>
   )
 }

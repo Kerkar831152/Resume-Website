@@ -10,6 +10,7 @@ const links = [
   { id: 'achievements', label: 'Achievements' },
   { id: 'contact', label: 'Contact' }
 ]
+const resumeUrl = import.meta.env.VITE_RESUME_URL
 
 function Navbar({ activeSection }) {
   const [open, setOpen] = useState(false)
@@ -77,12 +78,23 @@ function Navbar({ activeSection }) {
               key={id}
               href={`#${id}`}
               className={activeSection === id ? 'nav-link active' : 'nav-link'}
+              aria-current={activeSection === id ? 'location' : undefined}
               onClick={() => setOpen(false)}
             >
               {label}
             </a>
           ))}
+          {resumeUrl && (
+            <a className="nav-link mobile-resume-link" href={resumeUrl} target="_blank" rel="noreferrer">
+              Download resume
+            </a>
+          )}
         </nav>
+        {resumeUrl && (
+          <a className="nav-resume" href={resumeUrl} target="_blank" rel="noreferrer">
+            Resume <span aria-hidden="true">↓</span>
+          </a>
+        )}
       </div>
     </header>
   )

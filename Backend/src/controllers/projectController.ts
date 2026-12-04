@@ -32,7 +32,7 @@ const updateProject = async (req: Request, res: Response) => {
         const project = await Project.findByIdAndUpdate(
             req.params.id,
             req.body,
-            { new: true }
+            { new: true, runValidators: true }
         );
 
         if (!project) {

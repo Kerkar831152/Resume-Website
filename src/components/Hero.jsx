@@ -1,11 +1,15 @@
 const socials = [
   { label: 'GitHub', href: 'https://github.com/Kerkar831152' },
-  { label: 'Contact', href: '#contact' }
+  ...(import.meta.env.VITE_LINKEDIN_URL
+    ? [{ label: 'LinkedIn', href: import.meta.env.VITE_LINKEDIN_URL }]
+    : []),
+  ...(import.meta.env.VITE_CONTACT_EMAIL
+    ? [{ label: 'Email', href: `mailto:${import.meta.env.VITE_CONTACT_EMAIL}` }]
+    : [])
 ]
+const resumeUrl = import.meta.env.VITE_RESUME_URL
 
 function Hero() {
-  const resumeAvailable = false
-
   return (
     <section id="home" className="hero">
       <div className="hero-grid" />
@@ -19,13 +23,14 @@ function Hero() {
             Second-year CSE student · Goa Engineering College
           </div>
 
-          <p className="hero-kicker">Hello, I’m</p>
+          <p className="hero-kicker">Full-stack developer · software builder</p>
           <h1>
             Vithal <span>Kerkar.</span>
           </h1>
 
           <p className="hero-summary">
-            I’m interested in full-stack development, useful backend systems, and practical software solutions.
+            Computer Science Engineering student building thoughtful interfaces and reliable software for
+            practical problems.
           </p>
 
           <div className="hero-actions">
@@ -35,8 +40,8 @@ function Hero() {
             <a className="button button-quiet" href="#contact">
               Contact Me <span>↗</span>
             </a>
-            {resumeAvailable && (
-              <a className="button button-ghost" href="/resume.pdf" target="_blank" rel="noreferrer">
+            {resumeUrl && (
+              <a className="button button-ghost" href={resumeUrl} target="_blank" rel="noreferrer">
                 Download Resume <span>↓</span>
               </a>
             )}
@@ -53,11 +58,18 @@ function Hero() {
           </div>
         </div>
 
-        <div className="hero-art" aria-label="Reserved profile photo area">
+        <div className="hero-art" aria-label="Developer workspace visual">
           <div className="art-orbit orbit-one" />
           <div className="art-orbit orbit-two" />
-          {/* Replace this frame with the owner's photo asset when it is ready. */}
-          <div className="portrait-frame portrait-frame-empty" role="img" aria-label="Reserved for Vithal's profile photo" />
+          <div className="portrait-frame portrait-frame-empty">
+            <img
+              src="https://images.unsplash.com/photo-1498050108023-c5249f4df085?auto=format&fit=crop&w=960&q=80"
+              srcSet="https://images.unsplash.com/photo-1498050108023-c5249f4df085?auto=format&fit=crop&w=640&q=75 640w, https://images.unsplash.com/photo-1498050108023-c5249f4df085?auto=format&fit=crop&w=960&q=80 960w"
+              sizes="(max-width: 640px) 75vw, 390px"
+              alt="Laptop and workspace set up for software development"
+              fetchPriority="high"
+            />
+          </div>
           <div className="art-caption">
             <span className="caption-dot" />
             Curious by nature

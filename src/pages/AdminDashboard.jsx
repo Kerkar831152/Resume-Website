@@ -25,6 +25,8 @@ const emptyProject = {
   title: '',
   description: '',
   technologies: '',
+  category: 'Web Development',
+  featured: false,
   githubUrl: '',
   liveUrl: '',
   image: ''
@@ -110,6 +112,8 @@ function AdminDashboard() {
         title: project.title || '',
         description: project.description || '',
         technologies: Array.isArray(project.technologies) ? project.technologies.join(', ') : '',
+        category: project.category || 'Web Development',
+        featured: Boolean(project.featured),
         githubUrl: project.githubUrl || project.github || '',
         liveUrl: project.liveUrl || project.liveDemo || '',
         image: project.image || ''
@@ -124,6 +128,8 @@ function AdminDashboard() {
       title: values.title.trim(),
       description: values.description.trim(),
       technologies: values.technologies.split(',').map((item) => item.trim()).filter(Boolean),
+      category: values.category,
+      featured: values.featured,
       githubUrl: values.githubUrl.trim(),
       liveUrl: values.liveUrl.trim(),
       image: values.image.trim()
@@ -267,6 +273,31 @@ function AdminDashboard() {
             <small>Separate technologies with commas.</small>
           </label>
           <label>
+            Project category
+            <select
+              value={values.category}
+              onChange={(event) => setProjectForm((current) => ({
+                ...current,
+                values: { ...current.values, category: event.target.value }
+              }))}
+            >
+              <option>Web Development</option>
+              <option>Mobile Applications</option>
+              <option>Hardware / IoT</option>
+            </select>
+          </label>
+          <label className="admin-featured-toggle">
+            <span>Featured project</span>
+            <input
+              type="checkbox"
+              checked={values.featured}
+              onChange={(event) => setProjectForm((current) => ({
+                ...current,
+                values: { ...current.values, featured: event.target.checked }
+              }))}
+            />
+          </label>
+          <label>
             GitHub URL
             <input
               type="url"
@@ -332,10 +363,6 @@ function AdminDashboard() {
             ×
           </button>
         </div>
-        <p className="integration-note">
-          Achievement management requires the portfolio API’s <code>/achievements</code> endpoints. If they
-          are not deployed, saving will show the API error and keep your data unchanged.
-        </p>
         <div className="form-grid">
           {[
             ['title', 'Title'],
@@ -556,8 +583,8 @@ function AdminDashboard() {
               </button>
             </div>
             <p className="integration-note">
-              The current API supports project text, links, and image URLs. Category and featured fields,
-              plus file uploads, require backend support before they can be managed here.
+              Project categories and featured status are saved with each project. Project image uploads still
+              need a storage endpoint; this form accepts image URLs.
             </p>
             {renderProjectForm()}
             {projectStatus === 'loading' && <p className="empty-state">Loading projects…</p>}

@@ -46,6 +46,20 @@ function About() {
             </article>
           </div>
 
+          <figure className="about-visual">
+            <img
+              src="/images/Ashenaudit.png"
+              alt="AshenAudit project logo, shown as a shield with a check mark"
+              loading="lazy"
+              width="256"
+              height="256"
+            />
+            <figcaption>
+              <span>Learning through shipping</span>
+              RepLock · AshenAudit · AcadFlow
+            </figcaption>
+          </figure>
+
           <div className="about-tags" aria-label="Areas of interest">
             {focusAreas.map((tag) => (
               <span key={tag}>{tag}</span>

@@ -16,6 +16,17 @@ const projectSchema = new mongoose.Schema({
         required: true
     },
 
+    category: {
+        type: String,
+        enum: ["Web Development", "Mobile Applications", "Hardware / IoT"],
+        default: "Web Development"
+    },
+
+    featured: {
+        type: Boolean,
+        default: false
+    },
+
     githubUrl: {
         type: String
     },

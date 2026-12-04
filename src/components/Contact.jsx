@@ -1,18 +1,38 @@
 import { useState } from 'react'
+import { submitContactMessage } from '../services/contactService'
 
 function Contact() {
-  const [prepared, setPrepared] = useState(false)
+  const [status, setStatus] = useState('idle')
+  const [notice, setNotice] = useState('')
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault()
-    const form = new FormData(event.currentTarget)
-    const subject = encodeURIComponent(form.get('subject'))
-    const body = encodeURIComponent(
-      `${form.get('message')}\n\nFrom: ${form.get('name')}\nReply to: ${form.get('email')}`
-    )
-    const recipient = import.meta.env.VITE_CONTACT_EMAIL || ''
-    setPrepared(true)
-    window.location.href = `mailto:${recipient}?subject=${subject}&body=${body}`
+    const form = event.currentTarget
+    const values = Object.fromEntries(new FormData(form).entries())
+    setStatus('submitting')
+    setNotice('')
+    try {
+      await submitContactMessage(values)
+      form.reset()
+      setStatus('success')
+      setNotice('Thanks for reaching out. Your message has been received.')
+    } catch (error) {
+      setStatus('error')
+      setNotice(error instanceof Error ? error.message : 'Your message could not be sent. Please try again.')
+    }
+  }
+
+  async function copyEmail() {
+    const email = import.meta.env.VITE_CONTACT_EMAIL
+    if (!email) return
+    try {
+      await navigator.clipboard.writeText(email)
+      setNotice('Email address copied.')
+      setStatus('success')
+    } catch {
+      setNotice('Could not access the clipboard. Please copy the address manually.')
+      setStatus('error')
+    }
   }
 
   return (
@@ -36,16 +56,26 @@ function Contact() {
               <small>Open to thoughtful conversations</small>
             </div>
           </div>
+          {import.meta.env.VITE_CONTACT_EMAIL && (
+            <button className="copy-email" type="button" onClick={copyEmail}>
+              {import.meta.env.VITE_CONTACT_EMAIL} <span aria-hidden="true">⧉</span>
+            </button>
+          )}
+          {import.meta.env.VITE_LINKEDIN_URL && (
+            <a className="contact-social" href={import.meta.env.VITE_LINKEDIN_URL} target="_blank" rel="noreferrer">
+              LinkedIn <span aria-hidden="true">↗</span>
+            </a>
+          )}
         </div>
 
         <form className="contact-form" onSubmit={handleSubmit}>
           <label>
             Your name
-            <input name="name" required placeholder="How should I address you?" />
+            <input name="name" required maxLength="100" autoComplete="name" placeholder="How should I address you?" />
           </label>
           <label>
             Email address
-            <input name="email" type="email" required placeholder="you@example.com" />
+            <input name="email" type="email" required maxLength="254" autoComplete="email" placeholder="you@example.com" />
           </label>
           <label>
             Subject
@@ -53,21 +83,15 @@ function Contact() {
           </label>
           <label>
             What’s on your mind?
-            <textarea name="message" rows="4" required minLength="10" placeholder="A little context goes a long way…" />
+            <textarea name="message" rows="4" required minLength="10" maxLength="5000" placeholder="A little context goes a long way…" />
           </label>
 
-          {prepared && (
-            <p className="form-success" role="status" aria-live="polite">
-              Your email app should open with a draft. Add a recipient if needed; this site does not send or store messages.
-            </p>
-          )}
+          {notice && <p className={status === 'error' ? 'form-error' : 'form-success'} role="status" aria-live="polite">{notice}</p>}
 
-          <button className="button button-primary" type="submit">
-            Prepare message <span>↗</span>
+          <button className="button button-primary" type="submit" disabled={status === 'submitting'}>
+            {status === 'submitting' ? 'Sending…' : 'Send message'} <span aria-hidden="true">↗</span>
           </button>
-          <small className="form-hint">
-            Prepares a draft only. Set <code>VITE_CONTACT_EMAIL</code> to configure the recipient; no message is sent or stored here.
-          </small>
+          <small className="form-hint">Your message is saved to the portfolio database.</small>
         </form>
       </div>
     </section>
