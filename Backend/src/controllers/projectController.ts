@@ -1,79 +1,75 @@
+import mongoose from "mongoose";
 import type { Request, Response } from "express";
 import Project from "../models/Project.js";
+import { parseProjectInput } from "../utils/validation.js";
 
-const getProjects = async (req: Request, res: Response) => {
+export const getProjects = async (_req: Request, res: Response) => {
     try {
-        const projects = await Project.find();
-
-        res.status(200).json(projects);
-    } catch (error) {
-        res.status(500).json({
-            message: "Failed to fetch projects",
-            error
-        });
+        const projects = await Project.find({ published: { $ne: false } })
+            .sort({ updatedAt: -1 })
+            .lean();
+        return res.status(200).json(projects);
+    } catch {
+        return res.status(500).json({ message: "Failed to fetch projects." });
     }
 };
 
-const createProject = async (req: Request, res: Response) => {
+export const getManageProjects = async (_req: Request, res: Response) => {
     try {
-        const project = await Project.create(req.body);
-
-        res.status(201).json(project);
-    } catch (error) {
-        res.status(500).json({
-            message: "Failed to create project",
-            error
-        });
+        const projects = await Project.find().sort({ updatedAt: -1 }).lean();
+        return res.status(200).json(projects);
+    } catch {
+        return res.status(500).json({ message: "Failed to fetch projects." });
     }
 };
 
-const updateProject = async (req: Request, res: Response) => {
+export const createProject = async (req: Request, res: Response) => {
+    const input = parseProjectInput(req.body);
+    if (!input) {
+        return res.status(400).json({ message: "Provide valid project details." });
+    }
+
+    try {
+        const project = await Project.create(input);
+        return res.status(201).json(project);
+    } catch {
+        return res.status(500).json({ message: "Failed to create project." });
+    }
+};
+
+export const updateProject = async (req: Request, res: Response) => {
+    const input = parseProjectInput(req.body);
+    if (!input) {
+        return res.status(400).json({ message: "Provide valid project details." });
+    }
+    if (!mongoose.isValidObjectId(req.params.id)) {
+        return res.status(400).json({ message: "Invalid project id." });
+    }
+
     try {
         const project = await Project.findByIdAndUpdate(
             req.params.id,
-            req.body,
-            { new: true, runValidators: true }
+            { $set: input },
+            { new: true, runValidators: true, strict: "throw" }
         );
 
-        if (!project) {
-            return res.status(404).json({
-                message: "Project not found"
-            });
-        }
-
-        res.status(200).json(project);
-    } catch (error) {
-        res.status(500).json({
-            message: "Failed to update project",
-            error
-        });
+        if (!project) return res.status(404).json({ message: "Project not found." });
+        return res.status(200).json(project);
+    } catch {
+        return res.status(500).json({ message: "Failed to update project." });
     }
 };
 
-const deleteProject = async (req: Request, res: Response) => {
+export const deleteProject = async (req: Request, res: Response) => {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+        return res.status(400).json({ message: "Invalid project id." });
+    }
+
     try {
         const project = await Project.findByIdAndDelete(req.params.id);
-
-        if (!project) {
-            return res.status(404).json({
-                message: "Project not found"
-            });
-        }
-
-        res.status(200).json({
-            message: "Project deleted successfully"
-        });
-    } catch (error) {
-        res.status(500).json({
-            message: "Failed to delete project",
-            error
-        });
+        if (!project) return res.status(404).json({ message: "Project not found." });
+        return res.status(200).json({ message: "Project deleted successfully." });
+    } catch {
+        return res.status(500).json({ message: "Failed to delete project." });
     }
-};
-
-export {
-    getProjects,
-    createProject,
-    updateProject,
-    deleteProject
 };

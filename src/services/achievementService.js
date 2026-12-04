@@ -12,6 +12,10 @@ export async function getAchievements() {
   return getAchievementList(await apiRequest('/achievements'))
 }
 
+export async function getManageAchievements() {
+  return getAchievementList(await apiRequest('/achievements/manage'))
+}
+
 export async function createAchievement(achievement) {
   return apiRequest('/achievements', {
     method: 'POST',

@@ -37,9 +37,13 @@ const achievementSchema = new mongoose.Schema(
             type: String,
             maxlength: 2048,
             trim: true
+        },
+        published: {
+            type: Boolean,
+            default: true
         }
     },
-    { timestamps: true }
+    { timestamps: true, strict: "throw" }
 );
 
 const Achievement = mongoose.model("Achievement", achievementSchema);

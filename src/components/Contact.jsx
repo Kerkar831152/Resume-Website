@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { submitContactMessage } from '../services/contactService'
+import { useProfile } from '../contexts/useProfile'
 
 function Contact() {
+  const { profile } = useProfile()
   const [status, setStatus] = useState('idle')
   const [notice, setNotice] = useState('')
 
@@ -23,7 +25,7 @@ function Contact() {
   }
 
   async function copyEmail() {
-    const email = import.meta.env.VITE_CONTACT_EMAIL
+    const email = profile.contactEmail || import.meta.env.VITE_CONTACT_EMAIL
     if (!email) return
     try {
       await navigator.clipboard.writeText(email)
@@ -56,13 +58,13 @@ function Contact() {
               <small>Open to thoughtful conversations</small>
             </div>
           </div>
-          {import.meta.env.VITE_CONTACT_EMAIL && (
+          {(profile.contactEmail || import.meta.env.VITE_CONTACT_EMAIL) && (
             <button className="copy-email" type="button" onClick={copyEmail}>
-              {import.meta.env.VITE_CONTACT_EMAIL} <span aria-hidden="true">⧉</span>
+              {profile.contactEmail || import.meta.env.VITE_CONTACT_EMAIL} <span aria-hidden="true">⧉</span>
             </button>
           )}
-          {import.meta.env.VITE_LINKEDIN_URL && (
-            <a className="contact-social" href={import.meta.env.VITE_LINKEDIN_URL} target="_blank" rel="noreferrer">
+          {(profile.linkedInUrl || import.meta.env.VITE_LINKEDIN_URL) && (
+            <a className="contact-social" href={profile.linkedInUrl || import.meta.env.VITE_LINKEDIN_URL} target="_blank" rel="noreferrer">
               LinkedIn <span aria-hidden="true">↗</span>
             </a>
           )}

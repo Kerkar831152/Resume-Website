@@ -7,20 +7,23 @@ import AdminLogin from './pages/AdminLogin.jsx'
 import AdminDashboard from './pages/AdminDashboard.jsx'
 import ProtectedRoute from './pages/ProtectedRoute.jsx'
 import { AppearanceProvider } from './appearance/AppearanceContext.jsx'
+import { ProfileProvider } from './contexts/ProfileContext.jsx'
 createRoot(document.getElementById('root')).render(
     <StrictMode>
         <AppearanceProvider>
-            <BrowserRouter>
-                <Routes>
-                    <Route path="/" element={<App />} />
-                    <Route path="/admin/login" element={<AdminLogin />} />
-                    <Route path="/admin/dashboard" element={
-                      <ProtectedRoute>
-                        <AdminDashboard />
-                      </ProtectedRoute>
-                    } />
-                </Routes>
-            </BrowserRouter>
+            <ProfileProvider>
+                <BrowserRouter>
+                    <Routes>
+                        <Route path="/" element={<App />} />
+                        <Route path="/admin/login" element={<AdminLogin />} />
+                        <Route path="/admin/dashboard" element={
+                          <ProtectedRoute>
+                            <AdminDashboard />
+                          </ProtectedRoute>
+                        } />
+                    </Routes>
+                </BrowserRouter>
+            </ProfileProvider>
         </AppearanceProvider>
     </StrictMode>
 )

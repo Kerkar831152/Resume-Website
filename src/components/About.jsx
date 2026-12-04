@@ -1,6 +1,29 @@
+import { useProfile } from '../contexts/useProfile'
+
+const defaultHighlights = [
+  {
+    label: '01 / BUILD',
+    heading: 'From interface to API',
+    description: 'I enjoy full-stack work, especially connecting a clear user experience with reliable backend logic. My project work includes RepLock, AshenAudit, and AcadFlow.'
+  },
+  {
+    label: '02 / EXPLORE',
+    heading: 'Practical, security-aware tools',
+    description: 'I’m interested in AI/ML integration, automation, developer tooling, and making software workflows more dependable.'
+  },
+  {
+    label: '03 / GROW',
+    heading: 'Systems beyond the code',
+    description: 'I’m exploring DevOps and MLOps to learn how applications and machine-learning systems are deployed, monitored, and maintained.'
+  }
+]
 const focusAreas = ['Full-stack development', 'FastAPI', 'AI/ML integration', 'Automation', 'Repository security']
 
 function About() {
+  const { profile } = useProfile()
+  const highlights = profile.aboutHighlights ?? defaultHighlights
+  const focusTags = profile.focusAreas ?? focusAreas
+
   return (
     <section id="about" className="section section-alt">
       <div className="section-inner">
@@ -15,35 +38,17 @@ function About() {
 
         <div className="about-content">
           <p className="about-intro">
-            I’m a second-year Computer Science and Engineering student at Goa Engineering College. I learn by
-            building useful software and understanding the systems behind it.
+            {profile.aboutIntro}
           </p>
 
           <div className="about-panels">
-            <article className="about-panel">
-              <span className="about-panel-index">01 / BUILD</span>
-              <h3>From interface to API</h3>
-              <p>
-                I enjoy full-stack work, especially connecting a clear user experience with reliable backend
-                logic. My project work includes RepLock, AshenAudit, and AcadFlow.
-              </p>
-            </article>
-            <article className="about-panel">
-              <span className="about-panel-index">02 / EXPLORE</span>
-              <h3>Practical, security-aware tools</h3>
-              <p>
-                I’m interested in AI/ML integration, automation, developer tooling, and making software
-                workflows more dependable.
-              </p>
-            </article>
-            <article className="about-panel">
-              <span className="about-panel-index">03 / GROW</span>
-              <h3>Systems beyond the code</h3>
-              <p>
-                I’m exploring DevOps and MLOps to learn how applications and machine-learning systems are
-                deployed, monitored, and maintained.
-              </p>
-            </article>
+            {highlights.map((item) => (
+              <article className="about-panel" key={item.label}>
+                <span className="about-panel-index">{item.label}</span>
+                <h3>{item.heading}</h3>
+                <p>{item.description}</p>
+              </article>
+            ))}
           </div>
 
           <figure className="about-visual">
@@ -61,7 +66,7 @@ function About() {
           </figure>
 
           <div className="about-tags" aria-label="Areas of interest">
-            {focusAreas.map((tag) => (
+            {focusTags.map((tag) => (
               <span key={tag}>{tag}</span>
             ))}
           </div>

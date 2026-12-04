@@ -1,4 +1,8 @@
-const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api'
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api').replace(/\/+$/, '')
+
+export function apiUrl(path) {
+  return `${API_BASE}${path}`
+}
 
 export async function apiRequest(path, options = {}) {
   const headers = new Headers(options.headers || {})
@@ -7,8 +11,16 @@ export async function apiRequest(path, options = {}) {
     headers.set('Authorization', `Bearer ${token}`)
   }
 
-  const response = await fetch(`${API_BASE}${path}`, { ...options, headers })
+  const response = await fetch(apiUrl(path), { ...options, headers })
   const data = response.status === 204 ? null : await response.json().catch(() => null)
-  if (!response.ok) throw new Error(data?.message || `Request failed (${response.status})`)
+  if (!response.ok) {
+    if (response.status === 401 && path !== '/auth/login') {
+      localStorage.removeItem('token')
+      window.dispatchEvent(new Event('auth:expired'))
+    }
+    const error = new Error(data?.message || `Request failed (${response.status})`)
+    error.status = response.status
+    throw error
+  }
   return data
 }

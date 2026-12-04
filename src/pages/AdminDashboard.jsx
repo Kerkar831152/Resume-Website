@@ -1,24 +1,29 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import ThemeToggle from '../components/ThemeToggle'
 import {
   createAchievement,
   deleteAchievement,
-  getAchievements,
+  getManageAchievements,
   updateAchievement
 } from '../services/achievementService'
 import {
   createProject,
   deleteProject,
-  getProjects,
+  getManageProjects,
   updateProject
 } from '../services/projectService'
+import { updateProfile } from '../services/profileService'
+import { deleteResume, getResumeDownloadUrl, uploadResume } from '../services/resumeService'
+import { useProfile } from '../contexts/useProfile'
+import { logoutAdmin } from '../services/authService'
 
 const navigation = [
   { id: 'overview', label: 'Overview', icon: '◫' },
   { id: 'projects', label: 'Projects', icon: '◇' },
   { id: 'achievements', label: 'Achievements', icon: '✳' },
-  { id: 'profile', label: 'Profile & settings', icon: '◎' }
+  { id: 'profile', label: 'Profile & content', icon: '◎' },
+  { id: 'resume', label: 'Resume', icon: '↓' }
 ]
 
 const emptyProject = {
@@ -29,7 +34,8 @@ const emptyProject = {
   featured: false,
   githubUrl: '',
   liveUrl: '',
-  image: ''
+  image: '',
+  published: true
 }
 
 const emptyAchievement = {
@@ -39,11 +45,45 @@ const emptyAchievement = {
   date: '',
   description: '',
   proofUrl: '',
-  image: ''
+  image: '',
+  published: true
 }
+
+const maxResumeSize = 5 * 1024 * 1024
 
 function getId(item) {
   return item._id || item.id
+}
+
+function getProfileFormValues(profile) {
+  return {
+    displayName: profile.displayName || '',
+    role: profile.role || '',
+    institution: profile.institution || '',
+    location: profile.location || '',
+    heroKicker: profile.heroKicker || '',
+    heroSummary: profile.heroSummary || '',
+    aboutIntro: profile.aboutIntro || '',
+    aboutHighlights: (profile.aboutHighlights || [])
+      .map((item) => [item.label, item.heading, item.description].join('|'))
+      .join('\n'),
+    focusAreas: (profile.focusAreas || []).join('\n'),
+    skills: (profile.skills || []).map((group) => `${group.title}|${group.items.join(', ')}`).join('\n'),
+    education: (profile.education || [])
+      .map((item) => [item.period, item.title, item.place, item.detail].join('|'))
+      .join('\n'),
+    experience: (profile.experience || [])
+      .map((item) => [item.period, item.title, item.organization, item.description].join('|'))
+      .join('\n'),
+    githubUrl: profile.githubUrl || '',
+    linkedInUrl: profile.linkedInUrl || '',
+    contactEmail: profile.contactEmail || ''
+  }
+}
+
+function parseRows(value) {
+  return value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean)
+    .map((line) => line.split('|').map((field) => field.trim()))
 }
 
 function getErrorMessage(error) {
@@ -52,6 +92,7 @@ function getErrorMessage(error) {
 
 function AdminDashboard() {
   const navigate = useNavigate()
+  const { profile, refreshProfile, refreshResume, resume, profileError, resumeError } = useProfile()
   const [activeView, setActiveView] = useState('overview')
   const [projects, setProjects] = useState([])
   const [achievements, setAchievements] = useState([])
@@ -62,12 +103,15 @@ function AdminDashboard() {
   const [notice, setNotice] = useState(null)
   const [projectForm, setProjectForm] = useState(null)
   const [achievementForm, setAchievementForm] = useState(null)
+  const [profileForm, setProfileForm] = useState(null)
+  const [resumeFile, setResumeFile] = useState(null)
   const [saving, setSaving] = useState(false)
+  const resumeFormRef = useRef(null)
 
   const loadDashboard = useCallback(async () => {
     const [projectResult, achievementResult] = await Promise.allSettled([
-      getProjects(),
-      getAchievements()
+      getManageProjects(),
+      getManageAchievements()
     ])
 
     if (projectResult.status === 'fulfilled') {
@@ -100,7 +144,7 @@ function AdminDashboard() {
   }, [loadDashboard])
 
   function handleLogout() {
-    localStorage.removeItem('token')
+    logoutAdmin()
     navigate('/admin/login')
   }
 
@@ -116,7 +160,8 @@ function AdminDashboard() {
         featured: Boolean(project.featured),
         githubUrl: project.githubUrl || project.github || '',
         liveUrl: project.liveUrl || project.liveDemo || '',
-        image: project.image || ''
+        image: project.image || '',
+        published: project.published !== false
       }
     })
   }
@@ -130,6 +175,7 @@ function AdminDashboard() {
       technologies: values.technologies.split(',').map((item) => item.trim()).filter(Boolean),
       category: values.category,
       featured: values.featured,
+      published: values.published,
       githubUrl: values.githubUrl.trim(),
       liveUrl: values.liveUrl.trim(),
       image: values.image.trim()
@@ -174,7 +220,8 @@ function AdminDashboard() {
         date: achievement.date ? achievement.date.slice(0, 10) : '',
         description: achievement.description || '',
         proofUrl: achievement.proofUrl || '',
-        image: achievement.image || ''
+        image: achievement.image || '',
+        published: achievement.published !== false
       }
     })
   }
@@ -216,6 +263,128 @@ function AdminDashboard() {
       setNotice({ type: 'error', text: error.message || 'The achievement could not be deleted.' })
     }
   }
+
+  function updateProfileField(field, value) {
+    setProfileForm((current) => ({
+      ...getProfileFormValues(profile),
+      ...current,
+      [field]: value
+    }))
+  }
+
+  async function saveProfile(event) {
+    event.preventDefault()
+    const values = profileForm ?? getProfileFormValues(profile)
+    const updatedProfile = {
+      displayName: values.displayName.trim(),
+      role: values.role.trim(),
+      institution: values.institution.trim(),
+      location: values.location.trim(),
+      heroKicker: values.heroKicker.trim(),
+      heroSummary: values.heroSummary.trim(),
+      aboutIntro: values.aboutIntro.trim(),
+      aboutHighlights: parseRows(values.aboutHighlights).map(([label, heading, ...description]) => ({
+        label: label || '',
+        heading: heading || '',
+        description: description.join('|')
+      })),
+      focusAreas: values.focusAreas.split(/\r?\n/).map((item) => item.trim()).filter(Boolean),
+      skills: parseRows(values.skills).map(([title, items]) => ({
+        title: title || '',
+        items: (items || '').split(',').map((item) => item.trim()).filter(Boolean)
+      })),
+      education: parseRows(values.education).map(([period, title, place, ...detail]) => ({
+        period: period || '',
+        title: title || '',
+        place: place || '',
+        detail: detail.join('|')
+      })),
+      experience: parseRows(values.experience).map(([period, title, organization, ...description]) => ({
+        period: period || '',
+        title: title || '',
+        organization: organization || '',
+        description: description.join('|')
+      })),
+      githubUrl: values.githubUrl.trim(),
+      linkedInUrl: values.linkedInUrl.trim(),
+      contactEmail: values.contactEmail.trim()
+    }
+
+    setSaving(true)
+    setNotice(null)
+    try {
+      await updateProfile(updatedProfile)
+      await refreshProfile()
+      setProfileForm(null)
+      setNotice({ type: 'success', text: 'Public profile saved.' })
+    } catch (error) {
+      setNotice({ type: 'error', text: error.message || 'The public profile could not be saved.' })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function saveResume(event) {
+    event.preventDefault()
+    if (!resumeFile) {
+      setNotice({ type: 'error', text: 'Choose a PDF file before uploading.' })
+      return
+    }
+    if (
+      !resumeFile.name.toLowerCase().endsWith('.pdf') ||
+      (resumeFile.type && resumeFile.type !== 'application/pdf')
+    ) {
+      setNotice({ type: 'error', text: 'Choose a valid PDF file.' })
+      return
+    }
+    if (resumeFile.size > maxResumeSize) {
+      setNotice({ type: 'error', text: 'The PDF must be 5 MB or smaller.' })
+      return
+    }
+    if (resume && !window.confirm(`Replace ${resume.filename} with the selected PDF?`)) return
+
+    setSaving(true)
+    setNotice(null)
+    try {
+      await uploadResume(resumeFile)
+      await refreshResume()
+      setResumeFile(null)
+      resumeFormRef.current?.reset()
+      setNotice({ type: 'success', text: 'Resume published successfully.' })
+    } catch (error) {
+      setNotice({ type: 'error', text: error.message || 'The resume could not be uploaded.' })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function removeResume() {
+    if (!window.confirm('Delete the currently published resume?')) return
+
+    setSaving(true)
+    setNotice(null)
+    try {
+      await deleteResume()
+      await refreshResume()
+      setNotice({ type: 'success', text: 'Published resume deleted.' })
+    } catch (error) {
+      setNotice({ type: 'error', text: error.message || 'The resume could not be deleted.' })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const profileValues = profileForm ?? getProfileFormValues(profile)
+  const publishedCount = projectStatus === 'ready' && achievementStatus === 'ready'
+    ? projects.filter((project) => project.published !== false).length +
+      achievements.filter((achievement) => achievement.published !== false).length
+    : null
+  const recentUpdates = [
+    ...projects.map((item) => ({ ...item, contentType: 'Project' })),
+    ...achievements.map((item) => ({ ...item, contentType: 'Achievement' }))
+  ]
+    .sort((first, second) => new Date(second.updatedAt || second.createdAt || 0) - new Date(first.updatedAt || first.createdAt || 0))
+    .slice(0, 5)
 
   function renderProjectForm() {
     if (!projectForm) return null
@@ -294,6 +463,17 @@ function AdminDashboard() {
               onChange={(event) => setProjectForm((current) => ({
                 ...current,
                 values: { ...current.values, featured: event.target.checked }
+              }))}
+            />
+          </label>
+          <label className="admin-featured-toggle">
+            <span>Published publicly</span>
+            <input
+              type="checkbox"
+              checked={values.published}
+              onChange={(event) => setProjectForm((current) => ({
+                ...current,
+                values: { ...current.values, published: event.target.checked }
               }))}
             />
           </label>
@@ -429,6 +609,17 @@ function AdminDashboard() {
               placeholder="https://..."
             />
           </label>
+          <label className="admin-featured-toggle form-span-2">
+            <span>Published publicly</span>
+            <input
+              type="checkbox"
+              checked={values.published}
+              onChange={(event) => setAchievementForm((current) => ({
+                ...current,
+                values: { ...current.values, published: event.target.checked }
+              }))}
+            />
+          </label>
         </div>
         <div className="form-actions">
           <button type="submit" className="button button-primary" disabled={saving}>
@@ -442,17 +633,13 @@ function AdminDashboard() {
     )
   }
 
-  const featuredCount = projectStatus === 'ready' && projects.length > 0 && projects.every((project) => 'featured' in project)
-    ? projects.filter((project) => project.featured).length
-    : null
-
   return (
     <div className="admin-shell">
       <aside className="admin-sidebar">
         <Link className="admin-brand" to="/">
           <span className="brand-mark">VK</span>
           <span>
-            <strong>Vithal Kerkar</strong>
+            <strong>{profile.displayName}</strong>
             <small>Portfolio admin</small>
           </span>
         </Link>
@@ -515,9 +702,9 @@ function AdminDashboard() {
                 <small>{achievementStatus === 'error' ? 'API not connected' : 'Published milestones'}</small>
               </article>
               <article className="stat-card">
-                <span>Featured projects</span>
-                <strong>{featuredCount ?? '—'}</strong>
-                <small>{featuredCount === null ? 'Not provided by current API' : 'Marked for emphasis'}</small>
+                <span>Published items</span>
+                <strong>{publishedCount ?? '—'}</strong>
+                <small>{publishedCount === null ? 'Waiting for content APIs' : 'Visible on the public portfolio'}</small>
               </article>
             </section>
 
@@ -559,7 +746,28 @@ function AdminDashboard() {
               <div className="panel-header">
                 <div><p className="eyebrow">Activity</p><h2>Recent changes</h2></div>
               </div>
-              <p className="empty-state">The current API does not expose activity history, so no activity is shown.</p>
+              {recentUpdates.length === 0 && (
+                <p className="empty-state">No content updates are available yet.</p>
+              )}
+              {recentUpdates.length > 0 && (
+                <div className="overview-project-list">
+                  {recentUpdates.map((item, index) => {
+                    const timestamp = item.updatedAt || item.createdAt
+                    const date = timestamp && !Number.isNaN(Date.parse(timestamp))
+                      ? new Date(timestamp).toLocaleDateString()
+                      : 'Date unavailable'
+                    return (
+                      <div className="overview-project-row" key={`${item.contentType}-${getId(item) || item.title}-${index}`}>
+                        <span className="overview-project-icon" aria-hidden="true">↗</span>
+                        <div><strong>{item.title}</strong><small>{item.contentType} · {date}</small></div>
+                        <button type="button" onClick={() => setActiveView(item.contentType === 'Project' ? 'projects' : 'achievements')}>
+                          Manage
+                        </button>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
             </section>
           </>
         )}
@@ -583,8 +791,7 @@ function AdminDashboard() {
               </button>
             </div>
             <p className="integration-note">
-              Project categories and featured status are saved with each project. Project image uploads still
-              need a storage endpoint; this form accepts image URLs.
+              Project categories, featured status, and publication state are saved with each project. Images are managed by URL.
             </p>
             {renderProjectForm()}
             {projectStatus === 'loading' && <p className="empty-state">Loading projects…</p>}
@@ -607,6 +814,7 @@ function AdminDashboard() {
                         <div>
                           <h3>{project.title}</h3>
                           <span className="project-pill">{project.category || 'Project'}</span>
+                          {project.published === false && <span className="project-pill muted-pill">Draft</span>}
                         </div>
                       </div>
                       <p>{project.description}</p>
@@ -666,6 +874,7 @@ function AdminDashboard() {
                     <div className="admin-achievement-mark" aria-hidden="true">✳</div>
                     <div className="admin-achievement-content">
                       <span className="achievement-badge">{achievement.type || 'Achievement'}</span>
+                      {achievement.published === false && <span className="project-pill muted-pill">Draft</span>}
                       <h3>{achievement.title}</h3>
                       <p>{[achievement.issuer, achievement.date].filter(Boolean).join(' · ')}</p>
                       {achievement.description && <small>{achievement.description}</small>}
@@ -683,20 +892,108 @@ function AdminDashboard() {
 
         {activeView === 'profile' && (
           <section className="profile-settings-grid">
-            <article className="admin-panel profile-settings-card">
+            <article className="admin-panel profile-settings-card profile-editor-card">
               <div className="panel-header">
-                <div><p className="eyebrow">Public profile</p><h2>Profile details</h2></div>
+                <div><p className="eyebrow">Public profile</p><h2>Portfolio content</h2></div>
               </div>
-              <dl className="profile-detail-list">
-                <div><dt>Name</dt><dd>Vithal Kerkar</dd></div>
-                <div><dt>Role</dt><dd>Second-year CSE student</dd></div>
-                <div><dt>Institution</dt><dd>Goa Engineering College</dd></div>
-                <div><dt>Location</dt><dd>Goa, India</dd></div>
-                <div><dt>GitHub</dt><dd><a href="https://github.com/Kerkar831152" target="_blank" rel="noreferrer">Kerkar831152 ↗</a></dd></div>
-              </dl>
-              <p className="integration-note">
-                Profile editing is read-only until a profile API is available. These details are not saved from this page.
-              </p>
+              {profileError && <p className="integration-note" role="status">The latest profile could not be loaded: {profileError}</p>}
+              <form className="admin-form" onSubmit={saveProfile}>
+                <div className="form-grid">
+                  {[
+                    ['displayName', 'Display name', 'text'],
+                    ['role', 'Role', 'text'],
+                    ['institution', 'Institution', 'text'],
+                    ['location', 'Location', 'text'],
+                    ['heroKicker', 'Hero headline', 'text'],
+                    ['githubUrl', 'GitHub URL', 'url'],
+                    ['linkedInUrl', 'LinkedIn URL', 'url'],
+                    ['contactEmail', 'Public contact email', 'email']
+                  ].map(([field, label, type]) => (
+                    <label key={field}>
+                      {label}
+                      <input
+                        type={type}
+                        maxLength={field === 'heroKicker' ? 160 : 254}
+                        value={profileValues[field]}
+                        onChange={(event) => updateProfileField(field, event.target.value)}
+                      />
+                    </label>
+                  ))}
+                  <label className="form-span-2">
+                    Hero introduction
+                    <textarea
+                      required
+                      rows="3"
+                      maxLength="1000"
+                      value={profileValues.heroSummary}
+                      onChange={(event) => updateProfileField('heroSummary', event.target.value)}
+                    />
+                  </label>
+                  <label className="form-span-2">
+                    About introduction
+                    <textarea
+                      required
+                      rows="3"
+                      maxLength="2000"
+                      value={profileValues.aboutIntro}
+                      onChange={(event) => updateProfileField('aboutIntro', event.target.value)}
+                    />
+                  </label>
+                  <label className="form-span-2">
+                    About highlights
+                    <textarea
+                      rows="5"
+                      value={profileValues.aboutHighlights}
+                      onChange={(event) => updateProfileField('aboutHighlights', event.target.value)}
+                    />
+                    <small>One item per line: Short label|Heading|Description</small>
+                  </label>
+                  <label className="form-span-2">
+                    Areas of focus
+                    <textarea
+                      rows="3"
+                      value={profileValues.focusAreas}
+                      onChange={(event) => updateProfileField('focusAreas', event.target.value)}
+                    />
+                    <small>Enter one focus area per line.</small>
+                  </label>
+                  <label className="form-span-2">
+                    Technical skills
+                    <textarea
+                      rows="5"
+                      value={profileValues.skills}
+                      onChange={(event) => updateProfileField('skills', event.target.value)}
+                    />
+                    <small>One group per line, formatted as: Group name|Skill one, Skill two</small>
+                  </label>
+                  <label className="form-span-2">
+                    Education
+                    <textarea
+                      rows="4"
+                      value={profileValues.education}
+                      onChange={(event) => updateProfileField('education', event.target.value)}
+                    />
+                    <small>One item per line: Period|Qualification|Institution|Details</small>
+                  </label>
+                  <label className="form-span-2">
+                    Experience
+                    <textarea
+                      rows="4"
+                      value={profileValues.experience}
+                      onChange={(event) => updateProfileField('experience', event.target.value)}
+                    />
+                    <small>One item per line: Period|Role|Organization|Description</small>
+                  </label>
+                </div>
+                <div className="form-actions">
+                  <button type="submit" className="button button-primary" disabled={saving}>
+                    {saving ? 'Saving…' : 'Save public content'}
+                  </button>
+                  <button type="button" className="button button-quiet" onClick={() => setProfileForm(null)}>
+                    Reset changes
+                  </button>
+                </div>
+              </form>
             </article>
 
             <article className="admin-panel profile-settings-card">
@@ -708,16 +1005,79 @@ function AdminDashboard() {
                 with the public portfolio; ambient day/night effects still follow local time.
               </p>
             </article>
+          </section>
+        )}
 
-            <article className="admin-panel profile-settings-card">
-              <div className="panel-header">
-                <div><p className="eyebrow">Contact &amp; résumé</p><h2>Public details</h2></div>
+        {activeView === 'resume' && (
+          <section className="admin-panel">
+            <div className="panel-header">
+              <div>
+                <p className="eyebrow">Persistent document storage</p>
+                <h2>Published resume</h2>
               </div>
-              <p className="profile-settings-copy">
-                No public email or résumé file is configured. Add a contact address or résumé asset to the profile API before publishing it here.
-              </p>
-              <span className="integration-status">Not configured</span>
-            </article>
+            </div>
+            {resumeError && <p className="integration-note" role="alert">{resumeError}</p>}
+            {resume ? (
+              <div className="resume-current">
+                <p>
+                  Current file · <strong>{resume.filename}</strong>
+                  {typeof resume.size === 'number' && ` · ${(resume.size / (1024 * 1024)).toFixed(2)} MB`}
+                  {resume.updatedAt && ` · Updated ${new Date(resume.updatedAt).toLocaleDateString()}`}
+                </p>
+                <div className="form-actions">
+                  <a
+                    className="button button-quiet small-button"
+                    href={getResumeDownloadUrl(resume)}
+                    download="Vithal_Kerkar_Resume.pdf"
+                  >
+                    Download current PDF
+                  </a>
+                  {resume.source !== 'bundled' && (
+                    <button type="button" className="button button-danger small-button" disabled={saving} onClick={removeResume}>
+                      Delete resume
+                    </button>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <p className="empty-state">No resume has been published yet.</p>
+            )}
+            <form className="admin-form" ref={resumeFormRef} onSubmit={saveResume}>
+              <label>
+                {resume ? 'Replace resume PDF' : 'Upload resume PDF'}
+                <input
+                  type="file"
+                  accept="application/pdf,.pdf"
+                  required
+                  onChange={(event) => {
+                    const file = event.target.files?.[0] || null
+                    setNotice(null)
+                    if (
+                      file &&
+                      (!file.name.toLowerCase().endsWith('.pdf') ||
+                        (file.type && file.type !== 'application/pdf'))
+                    ) {
+                      event.target.value = ''
+                      setResumeFile(null)
+                      setNotice({ type: 'error', text: 'Choose a PDF file.' })
+                    } else if (file && file.size > maxResumeSize) {
+                      event.target.value = ''
+                      setResumeFile(null)
+                      setNotice({ type: 'error', text: 'The PDF must be 5 MB or smaller.' })
+                    } else {
+                      setResumeFile(file)
+                    }
+                  }}
+                />
+                <small>PDF only, maximum 5 MB. Files are stored privately; the public download serves only the current version.</small>
+              </label>
+              {resumeFile && <p className="empty-state">Selected: {resumeFile.name}</p>}
+              <div className="form-actions">
+                <button type="submit" className="button button-primary" disabled={saving || !resumeFile}>
+                  {saving ? 'Uploading…' : resume ? 'Replace published resume' : 'Publish resume'}
+                </button>
+              </div>
+            </form>
           </section>
         )}
       </main>

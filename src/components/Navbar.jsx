@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import ThemeToggle from './ThemeToggle'
+import { useProfile } from '../contexts/useProfile'
+import { getResumeDownloadUrl } from '../services/resumeService'
 
 const links = [
   { id: 'home', label: 'Home' },
@@ -10,9 +12,8 @@ const links = [
   { id: 'achievements', label: 'Achievements' },
   { id: 'contact', label: 'Contact' }
 ]
-const resumeUrl = import.meta.env.VITE_RESUME_URL
-
 function Navbar({ activeSection }) {
+  const { profile, resume } = useProfile()
   const [open, setOpen] = useState(false)
   const navRef = useRef(null)
   const menuButtonRef = useRef(null)
@@ -47,7 +48,7 @@ function Navbar({ activeSection }) {
         <a className="brand" href="#home" onClick={() => setOpen(false)}>
           <span className="brand-mark">VK</span>
           <span className="brand-copy">
-            Vithal Kerkar
+            {profile.displayName}
             <small>Developer portfolio</small>
           </span>
         </a>
@@ -73,7 +74,11 @@ function Navbar({ activeSection }) {
           className={open ? 'nav-links nav-open' : 'nav-links'}
           aria-label="Main navigation"
         >
-          {links.map(({ id, label }) => (
+          {[
+            ...links.slice(0, 5),
+            ...(profile.experience?.length ? [{ id: 'experience', label: 'Experience' }] : []),
+            ...links.slice(5)
+          ].map(({ id, label }) => (
             <a
               key={id}
               href={`#${id}`}
@@ -84,14 +89,14 @@ function Navbar({ activeSection }) {
               {label}
             </a>
           ))}
-          {resumeUrl && (
-            <a className="nav-link mobile-resume-link" href={resumeUrl} target="_blank" rel="noreferrer">
+          {resume && (
+            <a className="nav-link mobile-resume-link" href={getResumeDownloadUrl(resume)} download="Vithal_Kerkar_Resume.pdf">
               Download resume
             </a>
           )}
         </nav>
-        {resumeUrl && (
-          <a className="nav-resume" href={resumeUrl} target="_blank" rel="noreferrer">
+        {resume && (
+          <a className="nav-resume" href={getResumeDownloadUrl(resume)} download="Vithal_Kerkar_Resume.pdf">
             Resume <span aria-hidden="true">↓</span>
           </a>
         )}

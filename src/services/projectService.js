@@ -9,6 +9,15 @@ export async function getProjects() {
   return projects
 }
 
+export async function getManageProjects() {
+  const data = await apiRequest('/projects/manage')
+  const projects = Array.isArray(data) ? data : data?.projects
+  if (!Array.isArray(projects)) {
+    throw new Error('The project management API returned an unexpected response.')
+  }
+  return projects
+}
+
 export async function createProject(project) {
   return apiRequest('/projects', {
     method: 'POST',

@@ -1,15 +1,20 @@
-const socials = [
-  { label: 'GitHub', href: 'https://github.com/Kerkar831152' },
-  ...(import.meta.env.VITE_LINKEDIN_URL
-    ? [{ label: 'LinkedIn', href: import.meta.env.VITE_LINKEDIN_URL }]
-    : []),
-  ...(import.meta.env.VITE_CONTACT_EMAIL
-    ? [{ label: 'Email', href: `mailto:${import.meta.env.VITE_CONTACT_EMAIL}` }]
-    : [])
-]
-const resumeUrl = import.meta.env.VITE_RESUME_URL
+import { getResumeDownloadUrl } from '../services/resumeService'
+import { useProfile } from '../contexts/useProfile'
 
 function Hero() {
+  const { profile, resume } = useProfile()
+  const [firstName, ...remainingName] = (profile.displayName || 'Vithal Kerkar').trim().split(/\s+/)
+  const lastName = remainingName.join(' ')
+  const links = [
+    { label: 'GitHub', href: profile.githubUrl },
+    ...((profile.linkedInUrl || import.meta.env.VITE_LINKEDIN_URL)
+      ? [{ label: 'LinkedIn', href: profile.linkedInUrl || import.meta.env.VITE_LINKEDIN_URL }]
+      : []),
+    ...((profile.contactEmail || import.meta.env.VITE_CONTACT_EMAIL)
+      ? [{ label: 'Email', href: `mailto:${profile.contactEmail || import.meta.env.VITE_CONTACT_EMAIL}` }]
+      : [])
+  ].filter((social) => social.href)
+
   return (
     <section id="home" className="hero">
       <div className="hero-grid" />
@@ -20,18 +25,15 @@ function Hero() {
         <div className="hero-copy">
           <div className="availability">
             <span className="status-dot" />
-            Second-year CSE student · Goa Engineering College
+            {profile.role} · {profile.institution}
           </div>
 
-          <p className="hero-kicker">Full-stack developer · software builder</p>
+          <p className="hero-kicker">{profile.heroKicker}</p>
           <h1>
-            Vithal <span>Kerkar.</span>
+            {firstName} {lastName && <span>{lastName}.</span>}
           </h1>
 
-          <p className="hero-summary">
-            Computer Science Engineering student building thoughtful interfaces and reliable software for
-            practical problems.
-          </p>
+          <p className="hero-summary">{profile.heroSummary}</p>
 
           <div className="hero-actions">
             <a className="button button-primary" href="#projects">
@@ -40,21 +42,28 @@ function Hero() {
             <a className="button button-quiet" href="#contact">
               Contact Me <span>↗</span>
             </a>
-            {resumeUrl && (
-              <a className="button button-ghost" href={resumeUrl} target="_blank" rel="noreferrer">
-                Download Resume <span>↓</span>
+            {resume && (
+              <a
+                className="button button-ghost"
+                href={getResumeDownloadUrl(resume)}
+                download="Vithal_Kerkar_Resume.pdf"
+              >
+                <svg aria-hidden="true" viewBox="0 0 24 24" focusable="false">
+                  <path d="M12 3v11m0 0 4-4m-4 4-4-4M5 17v3h14v-3" />
+                </svg>
+                Download Resume
               </a>
             )}
           </div>
 
           <div className="hero-social" aria-label="Social links">
             <span>Find me</span>
-            {socials.map((social) => (
+            {links.map((social) => (
               <a key={social.label} href={social.href} target={social.href.startsWith('http') ? '_blank' : undefined} rel={social.href.startsWith('http') ? 'noreferrer' : undefined}>
                 {social.label}
               </a>
             ))}
-            <span className="hero-location">Goa, India</span>
+            <span className="hero-location">{profile.location}</span>
           </div>
         </div>
 
